@@ -9,7 +9,7 @@ Built with Next.js 16 (App Router), Tailwind CSS v4, shadcn/ui, Motion and Lenis
 **Mission form (`/`)**
 - Monthly calendar with a 12-day target, scheduled-day highlighting and month transitions
 - Mission registration: visit date, engineer, work type, area, GPS location, reason, documents and photos
-- "Locate" asks for location permission, fills coordinates and suggests the nearest area (computed on-device)
+- "Locate" asks for location permission, fills in the place name (e.g. "Salmiya - Block 5", via OpenStreetMap) and the area; the GPS position is kept for the admin's map link
 - Mission list with live status from the admin (Pending / Approved / Rejected)
 
 **Admin (`/admin`)**

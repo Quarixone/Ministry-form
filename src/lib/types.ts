@@ -18,7 +18,8 @@ export type Mission = {
   work: WorkType;
   area: string;
   engineer: string;
-  place: string;
+  place: string; // place name, e.g. "Marina Mall, Salmiya"
+  coords?: string | null; // "lat,lng" from the device GPS, used for the map link
   reason: string;
   files: MissionFile[];
   status: MissionStatus;
@@ -29,7 +30,7 @@ export type Mission = {
 /** What the public form page may see (no reasons, names, locations or files). */
 export type MissionSummary = Pick<Mission, "id" | "ref" | "day" | "work" | "area" | "status">;
 
-export type NewMissionInput = Pick<Mission, "day" | "work" | "area" | "engineer" | "place" | "reason" | "files">;
+export type NewMissionInput = Pick<Mission, "day" | "work" | "area" | "engineer" | "place" | "coords" | "reason" | "files">;
 
 export const LIMITS = {
   area: 100,

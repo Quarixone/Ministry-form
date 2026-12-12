@@ -278,6 +278,7 @@ function MissionForm({
   const [engineer, setEngineer] = useState("");
   const [area, setArea] = useState("");
   const [place, setPlace] = useState("");
+  const [coords, setCoords] = useState("");
   const [reason, setReason] = useState("");
   const [doc, setDoc] = useState<File | null>(null);
   const [photos, setPhotos] = useState<File[]>([]);
@@ -311,11 +312,29 @@ function MissionForm({
     setLocating(true);
     setLocMsg({ text: "Waiting for location permission…" });
 
-    const onSuccess = ({ coords: c }: GeolocationPosition) => {
-      setPlace(`${c.latitude.toFixed(6)}, ${c.longitude.toFixed(6)}`);
-      const near = nearestArea(c.latitude, c.longitude);
-      if (near) setArea((a) => a || near);
-      setLocMsg({ text: `Current location added${near ? ` · near ${near}` : ""} · accurate to ${Math.round(c.accuracy)} m` });
+    const onSuccess = async ({ coords: c }: GeolocationPosition) => {
+      const lat = c.latitude.toFixed(6), lng = c.longitude.toFixed(6);
+      const accuracy = `accurate to ${Math.round(c.accuracy)} m`;
+      setCoords(`${lat},${lng}`);
+      setLocMsg({ text: "Finding the place name…" });
+      let name: string | null = null;
+      let geoArea: string | null = null;
+      try {
+        const res = await fetch(`/api/geocode?lat=${lat}&lng=${lng}`);
+        if (res.ok) ({ name, area: geoArea } = await res.json());
+      } catch {
+        /* offline or lookup down: fall back to coordinates below */
+      }
+      // Prefer an area from our list (the lookup's district, else the nearest centre).
+      const known = AREAS.find((a) => geoArea && a.toLowerCase() === geoArea.toLowerCase()) ?? nearestArea(c.latitude, c.longitude);
+      if (known) setArea((a) => a || known);
+      if (name) {
+        setPlace(name);
+        setLocMsg({ text: `Location found · GPS saved for the map · ${accuracy}` });
+      } else {
+        setPlace(`${lat}, ${lng}`);
+        setLocMsg({ text: `Couldn't find a place name, so the GPS coordinates were added · ${accuracy}` });
+      }
       setLocating(false);
     };
     const request = (highAccuracy: boolean) =>
@@ -340,10 +359,10 @@ function MissionForm({
     try {
       const savedDay = day;
       const saved = await missionsApi.create(
-        { day: savedDay, work, area: area.trim(), engineer: engineer.trim(), place: place.trim(), reason: reason.trim() },
+        { day: savedDay, work, area: area.trim(), engineer: engineer.trim(), place: place.trim(), coords: place.trim() ? coords || null : null, reason: reason.trim() },
         [...(doc ? [doc] : []), ...photos],
       );
-      setArea(""); setPlace(""); setReason(""); setDoc(null); setPhotos([]); setLocMsg(null); setWork("Electrical works");
+      setArea(""); setPlace(""); setCoords(""); setReason(""); setDoc(null); setPhotos([]); setLocMsg(null); setWork("Electrical works");
       setFormKey((k) => k + 1); // remount inputs so :user-invalid styling clears
       toast.success("Mission saved", { description: `${saved.ref} · sent to admin for review` });
       onSaved(saved.id, savedDay);
@@ -420,7 +439,7 @@ function MissionForm({
         <Field label="Current location" htmlFor="place" optional>
           <div className="flex gap-2">
             <IconInput icon={<LocateFixed />} className="flex-1">
-              <Input id="place" placeholder="Place or coordinates" value={place} onChange={(e) => setPlace(e.target.value)} className={cn(field, "pl-9")} />
+              <Input id="place" placeholder="Tap Locate or type the place name" value={place} onChange={(e) => setPlace(e.target.value)} className={cn(field, "pl-9")} />
             </IconInput>
             <Button type="button" variant="outline" className="h-10 px-3.5" onClick={locate} disabled={locating}>
               {locating ? <Loader2 className="animate-spin" /> : <LocateFixed />} Locate

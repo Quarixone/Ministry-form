@@ -67,5 +67,13 @@ export function parseNewMission(body: unknown): NewMissionInput | string {
     files.push(file);
   }
 
-  return { day, work, area, reason, engineer: str(b.engineer, LIMITS.engineer), place: str(b.place, LIMITS.place), files };
+  const coords = str(b.coords, 40);
+  if (coords && !/^-?\d{1,2}(\.\d+)?,-?\d{1,3}(\.\d+)?$/.test(coords)) return "Invalid GPS coordinates.";
+
+  return {
+    day, work, area, reason, files,
+    engineer: str(b.engineer, LIMITS.engineer),
+    place: str(b.place, LIMITS.place),
+    coords: coords || null,
+  };
 }

@@ -30,7 +30,7 @@ import {
 } from "@/components/ui/alert-dialog";
 
 const PAGE = 12;
-const COORDS = /^\s*(-?\d{1,2}(?:\.\d+)?)\s*,\s*(-?\d{1,3}(?:\.\d+)?)\s*$/;
+const COORDS = /(-?\d{1,2}\.\d+)\s*,\s*(-?\d{1,3}\.\d+)/;
 const SPRING = { type: "spring", stiffness: 380, damping: 28 } as const;
 
 /** Hover "pop": lift + deeper shadow. */
@@ -135,7 +135,7 @@ export function AdminDashboard({ defaultSidebarOpen = true }: { defaultSidebarOp
   const exportCsv = () => {
     const cols: [string, (m: Mission) => string | number][] = [
       ["Reference", (m) => m.ref], ["Visit date", (m) => m.day], ["Work type", (m) => m.work], ["Area", (m) => m.area],
-      ["Engineer", (m) => m.engineer], ["Location", (m) => m.place], ["Reason", (m) => m.reason], ["Status", (m) => m.status],
+      ["Engineer", (m) => m.engineer], ["Location", (m) => m.place], ["GPS", (m) => m.coords ?? ""], ["Reason", (m) => m.reason], ["Status", (m) => m.status],
       ["Files", (m) => m.files.length], ["Submitted", (m) => m.createdAt ?? ""],
     ];
     const cell = (v: string | number) => {
@@ -394,7 +394,7 @@ function MissionDetail({ mission: m, onStatus, onClose }: { mission: Mission; on
   const indexed = m.files.map((file, index) => ({ file, url: fileUrl(m, index), download: fileUrl(m, index, true) }));
   const docs = indexed.filter((f) => !isImage(f.file));
   const photos = indexed.filter((f) => isImage(f.file));
-  const coords = m.place.match(COORDS);
+  const coords = (m.coords ?? m.place).match(COORDS);
   const when = (s?: string | null) => (s ? new Date(s).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" }) : null);
 
   return (
