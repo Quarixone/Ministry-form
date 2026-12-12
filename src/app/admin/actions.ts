@@ -12,7 +12,8 @@ export async function login(_prev: LoginState, form: FormData): Promise<LoginSta
   const expectedId = process.env.ADMIN_ID;
   const expectedPw = process.env.ADMIN_PASSWORD;
 
-  if (!expectedId || !expectedPw) return { error: "Admin sign-in is not configured on the server.", id };
+  if (!expectedId || !expectedPw || (process.env.ADMIN_SESSION_SECRET ?? "").length < 32)
+    return { error: "Admin sign-in is not configured on the server (set ADMIN_ID, ADMIN_PASSWORD and ADMIN_SESSION_SECRET).", id, at: Date.now() };
   if (!id || !password) return { error: "Enter your login ID and password.", id, at: Date.now() };
 
   const [idOk, pwOk] = await Promise.all([safeEqual(id, expectedId), safeEqual(password, expectedPw)]);
