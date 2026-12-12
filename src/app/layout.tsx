@@ -11,7 +11,6 @@ const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"]
 export const metadata: Metadata = {
   title: { default: "Official mission planner", template: "%s · Mission planner" },
   description: "Schedule field visits and record the details of each mission.",
-  icons: { icon: "/emblem.png" },
 };
 
 export const viewport: Viewport = { themeColor: "#ffffff", viewportFit: "cover" };
