@@ -5,6 +5,7 @@ import { AppToaster } from "@/components/app-toaster";
 import { LANG_BOOT_SCRIPT, LangSync } from "@/lib/i18n";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { SmoothScroll } from "@/components/smooth-scroll";
+import { Watermark } from "@/components/watermark";
 import "./globals.css";
 
 const geistSans = Geist({ variable: "--font-geist", subsets: ["latin"] });
@@ -28,6 +29,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <SmoothScroll>
           <TooltipProvider>{children}</TooltipProvider>
         </SmoothScroll>
+        <Watermark />
         <AppToaster />
       </body>
     </html>

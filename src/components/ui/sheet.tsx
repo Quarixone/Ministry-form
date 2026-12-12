@@ -6,6 +6,7 @@ import { Dialog as SheetPrimitive } from "radix-ui"
 
 import { Button } from "@/components/ui/button"
 import { XIcon } from "lucide-react"
+import { useT } from "@/lib/i18n"
 
 function Sheet({ ...props }: React.ComponentProps<typeof SheetPrimitive.Root>) {
   return <SheetPrimitive.Root data-slot="sheet" {...props} />
@@ -77,7 +78,7 @@ function SheetContent({
             >
               <XIcon
               />
-              <span className="sr-only">Close</span>
+              <CloseLabel />
             </Button>
           </SheetPrimitive.Close>
         )}
@@ -144,4 +145,10 @@ export {
   SheetFooter,
   SheetTitle,
   SheetDescription,
+}
+
+/** Screen-reader text for the close button, in the current language. */
+function CloseLabel() {
+  const { t } = useT()
+  return <span className="sr-only">{t("a11y.close")}</span>
 }

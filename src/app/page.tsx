@@ -27,15 +27,6 @@ export default function Home() {
           <div aria-hidden dir="ltr" className="flex h-1.5">
             {FLAG.map((c) => <span key={c} className={`flex-1 ${c} ${c === "bg-white" ? "border-y border-zinc-200" : ""}`} />)}
           </div>
-          {/* Soft emblem watermark */}
-          <Image
-            src="/emblem.png"
-            alt=""
-            aria-hidden
-            width={176}
-            height={168}
-            className="pointer-events-none absolute -end-10 -bottom-12 w-56 opacity-[0.06] grayscale sm:w-80 lg:-end-6 lg:w-96"
-          />
 
           <div className="relative grid gap-8 p-5 sm:p-9 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] lg:items-center lg:gap-12 lg:p-12">
             <div>
