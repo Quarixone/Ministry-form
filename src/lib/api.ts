@@ -18,6 +18,10 @@ export const fail = (message: string, status = 400) => json({ error: message }, 
 /** Turns thrown errors into JSON responses with a useful message. */
 export function handleError(e: unknown) {
   if (e instanceof StorageNotConfigured) return fail(e.message, 503);
+  if (e instanceof Error && e.message.startsWith("Vercel Blob:")) {
+    console.error(e);
+    return fail("File storage rejected the request. Check that the Blob store is connected to this project and set to Private.", 502);
+  }
   console.error(e);
   return fail("Something went wrong on the server. Please try again.", 500);
 }

@@ -30,7 +30,7 @@ Built with Next.js 16 (App Router), Tailwind CSS v4, shadcn/ui, Motion and Lenis
    | `ADMIN_PASSWORD` | Admin password |
    | `ADMIN_SESSION_SECRET` | Random string of 32+ characters. Generate one with `openssl rand -hex 32` |
 
-3. **Connect storage.** Go to Project → Storage → Create Database → **Blob**, choose **Private** access, and connect it to the project. This adds `BLOB_READ_WRITE_TOKEN` automatically.
+3. **Connect storage.** Go to Project → Storage → Create Database → **Blob**, choose **Private** access, and connect it to the project. This adds `BLOB_READ_WRITE_TOKEN` or `BLOB_STORE_ID` automatically (either works). With only `BLOB_STORE_ID`, uploads pass through the server and are limited to about 4 MB per file. Add a read-write token from the store's settings to allow up to 20 MB.
 4. **Redeploy** so the new variables take effect: Deployments → ⋯ → Redeploy.
 
 Missions and attachments are stored in the private Blob store. Files are only served through `/api/missions/:id/files/:n` to a signed-in admin. Uploads go straight from the browser to Blob storage, so files up to 20 MB are not limited by the 4.5 MB serverless request limit.

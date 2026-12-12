@@ -80,6 +80,9 @@ async function uploadFile(file: File) {
   if (mode === "blob") {
     await upload(pathname, file, { access: "private", handleUploadUrl: "/api/upload", contentType: type });
   } else {
+    // Sent through the server: Vercel limits a request body to about 4.5 MB.
+    if (mode === "server" && file.size > 4.4 * 1024 * 1024)
+      throw new Error(`${file.name} is over 4 MB. Attach a smaller file or a compressed photo.`);
     const body = new FormData();
     body.set("pathname", pathname);
     body.set("file", file);

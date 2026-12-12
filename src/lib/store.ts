@@ -11,8 +11,9 @@ import type { Mission, MissionFile } from "@/lib/types";
 
 export type StorageMode = "blob" | "local" | "unconfigured";
 
+/** Blob credentials: a read-write token, or (newer Vercel projects) BLOB_STORE_ID with Vercel's automatic OIDC token. */
 export function storageMode(): StorageMode {
-  if (process.env.BLOB_READ_WRITE_TOKEN) return "blob";
+  if (process.env.BLOB_READ_WRITE_TOKEN || process.env.BLOB_STORE_ID) return "blob";
   if (!process.env.VERCEL) return "local";
   return "unconfigured";
 }
@@ -125,6 +126,16 @@ export async function deleteMission(m: Mission) {
 }
 
 /* ---------- files ---------- */
+/** Browser-direct uploads need a read-write token to sign them; with OIDC-only stores files go through the server. */
+export const canUploadDirect = () => Boolean(process.env.BLOB_READ_WRITE_TOKEN);
+
+/** Saves an upload received by the server (local disk in development, private Blob on Vercel). */
+export async function saveUpload(pathname: string, file: File) {
+  assertReady();
+  if (storageMode() === "local") return saveLocalUpload(pathname, await file.arrayBuffer());
+  await put(pathname, file, { access: "private", contentType: file.type, addRandomSuffix: false });
+}
+
 export async function saveLocalUpload(pathname: string, data: ArrayBuffer) {
   const full = localPath(pathname);
   await mkdir(path.dirname(full), { recursive: true });
