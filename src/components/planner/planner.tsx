@@ -391,6 +391,7 @@ function MissionForm({
   const [reason, setReason] = useState("");
   const [doc, setDoc] = useState<File | null>(null);
   const [photos, setPhotos] = useState<File[]>([]);
+  const addPhotos = (f: File[]) => setPhotos((p) => [...p, ...f.filter(isImage)]);
   const [locating, setLocating] = useState(false);
   const [locMsg, setLocMsg] = useState<{ text: string; err?: boolean } | null>(null);
   const [saving, setSaving] = useState(false);
@@ -598,14 +599,16 @@ function MissionForm({
             )}
           </Field>
           <Field label={t("form.photos")} optional>
-            <DropZone icon={<ImageIcon />} title={t("form.addPhotos")} hint={t("form.addPhotosHint")} multiple accept="image/*" onFiles={(f) => setPhotos((p) => [...p, ...f.filter(isImage)])} />
-            {photos.length > 0 && (
-              <div className="grid grid-cols-[repeat(auto-fill,minmax(72px,1fr))] gap-2">
+            {photos.length === 0 ? (
+              <DropZone icon={<ImageIcon />} title={t("form.addPhotos")} hint={t("form.addPhotosHint")} multiple accept="image/*" onFiles={addPhotos} />
+            ) : (
+              <div className="grid grid-cols-[repeat(auto-fill,minmax(80px,1fr))] gap-2">
                 <AnimatePresence>
                   {photos.map((p, i) => (
                     <Thumb key={`${p.name}-${p.lastModified}-${i}`} file={p} onRemove={() => setPhotos((all) => all.filter((x) => x !== p))} />
                   ))}
                 </AnimatePresence>
+                <AddTile label={t("form.addMore")} onFiles={addPhotos} />
               </div>
             )}
           </Field>
@@ -808,6 +811,39 @@ function DropZone({
       <b className="text-[13.5px] font-medium text-foreground">{title}</b>
       {hint}
     </label>
+  );
+}
+
+/** Dashed "+" tile after the photo thumbnails: tap to pick more photos, or drop them on it. */
+function AddTile({ label, onFiles }: { label: string; onFiles: (f: File[]) => void }) {
+  const [over, setOver] = useState(false);
+  return (
+    <motion.label
+      layout
+      transition={{ duration: 0.3, ease: EASE }}
+      onDragOver={(e) => { e.preventDefault(); setOver(true); }}
+      onDragLeave={() => setOver(false)}
+      onDrop={(e) => { e.preventDefault(); setOver(false); onFiles([...e.dataTransfer.files]); }}
+      className={cn(
+        "grid aspect-square cursor-pointer place-items-center rounded-lg border-2 border-dashed text-primary transition-colors focus-within:ring-3 focus-within:ring-ring/50 hover:border-primary/60 hover:bg-primary/5",
+        over ? "border-primary bg-primary/5" : "border-zinc-300 bg-zinc-50",
+      )}
+    >
+      <span className="grid justify-items-center gap-1">
+        <span className="grid size-9 place-items-center rounded-full bg-primary text-white shadow-sm">
+          <Plus className="size-5" strokeWidth={2.5} />
+        </span>
+        <span className="text-[11px] font-medium text-zinc-500">{label}</span>
+      </span>
+      <input
+        type="file"
+        accept="image/*"
+        multiple
+        className="sr-only"
+        aria-label={label}
+        onChange={(e) => { onFiles([...(e.target.files ?? [])]); e.target.value = ""; }}
+      />
+    </motion.label>
   );
 }
 
