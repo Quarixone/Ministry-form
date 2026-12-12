@@ -339,6 +339,39 @@ function MissionItem({ mission: r, open, onToggle }: { mission: MissionSummary; 
 
 /* ---------------- Form ---------------- */
 
+/** Map preview of the GPS position found by "Locate", with a pin on the spot. */
+function LocationMap({ coords, label }: { coords: string; label: string }) {
+  const { t } = useT();
+  const [lat, lng] = coords.split(",").map(Number);
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+  const d = 0.004; // about 400 m each way
+  const bbox = [lng - d, lat - d * 0.6, lng + d, lat + d * 0.6].map((n) => n.toFixed(6)).join(",");
+  const src = `https://www.openstreetmap.org/export/embed.html?bbox=${bbox}&layer=mapnik&marker=${lat},${lng}`;
+  return (
+    <div className="mt-2 overflow-hidden rounded-xl border bg-zinc-100 shadow-xs">
+      <iframe
+        key={coords}
+        title={t("form.mapTitle")}
+        src={src}
+        loading="lazy"
+        referrerPolicy="no-referrer"
+        className="block h-56 w-full border-0 sm:h-64"
+      />
+      <div className="flex items-center justify-between gap-3 border-t bg-white px-3 py-2 text-[12.5px]">
+        <span className="truncate text-muted-foreground">{label || coords}</span>
+        <a
+          href={`https://www.google.com/maps?q=${lat},${lng}`}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="shrink-0 font-medium text-primary hover:underline"
+        >
+          {t("detail.maps")}
+        </a>
+      </div>
+    </div>
+  );
+}
+
 function MissionForm({
   day, setDay, flash, knownAreas, onSaved,
 }: {
@@ -520,6 +553,20 @@ function MissionForm({
             </Button>
           </div>
           {locMsg && <p role="status" className={cn("text-[12.5px]", locMsg.err ? "text-destructive" : "text-muted-foreground")}>{locMsg.text}</p>}
+          <AnimatePresence initial={false}>
+            {coords && (
+              <motion.div
+                key="map"
+                initial={{ opacity: 0, height: 0 }}
+                animate={{ opacity: 1, height: "auto" }}
+                exit={{ opacity: 0, height: 0 }}
+                transition={{ duration: 0.4, ease: EASE }}
+                className="overflow-hidden"
+              >
+                <LocationMap coords={coords} label={place} />
+              </motion.div>
+            )}
+          </AnimatePresence>
         </Field>
 
         <Field label={t("form.reason")} htmlFor="reason" extra={<span className="tabular font-normal text-muted-foreground">{reason.length}/500</span>}>
