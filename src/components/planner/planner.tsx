@@ -9,6 +9,7 @@ import {
   ImageIcon, Loader2, Lock, LocateFixed, MapPin, Target, User, X, Zap, Building2,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { AREA_AR, useT } from "@/lib/i18n";
 import {
   AREAS, MONTHLY_TARGET, type MissionSummary, type WorkType, fileSize, fmtDate, isImage, missionsApi, monthName, nearestArea, pad,
   shiftMonth, useMissions, useObjectUrl, useToday,
@@ -26,6 +27,7 @@ const field =
 
 export function Planner() {
   const today = useToday();
+  const { t, locale } = useT();
   const { missions } = useMissions();
   const [month, setMonth] = useState<string | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
@@ -78,14 +80,14 @@ export function Planner() {
   return (
     <>
       <div className="mt-4 grid grid-cols-3 gap-2 sm:gap-4">
-        <Stat delay={0} label="Monthly target" icon={<Target />}>
-          {MONTHLY_TARGET} <small>days</small>
+        <Stat delay={0} label={t("stat.target")} icon={<Target />}>
+          {MONTHLY_TARGET} <small>{t("stat.days")}</small>
         </Stat>
-        <Stat delay={0.08} label="Scheduled days" icon={<CalendarCheck2 />}>
-          <CountUp value={busy.size} /> <small>of {MONTHLY_TARGET}</small>
+        <Stat delay={0.08} label={t("stat.scheduled")} icon={<CalendarCheck2 />}>
+          <CountUp value={busy.size} /> <small>{t("stat.of", { n: MONTHLY_TARGET })}</small>
         </Stat>
-        <Stat delay={0.16} label="Remaining days" icon={<Hourglass />}>
-          <CountUp value={Math.max(0, MONTHLY_TARGET - busy.size)} /> <small>days</small>
+        <Stat delay={0.16} label={t("stat.remaining")} icon={<Hourglass />}>
+          <CountUp value={Math.max(0, MONTHLY_TARGET - busy.size)} /> <small>{t("stat.days")}</small>
         </Stat>
       </div>
 
@@ -95,27 +97,27 @@ export function Planner() {
             <Card className="gap-0 rounded-2xl py-0 shadow-xs ring-zinc-200">
               <div className="flex flex-col gap-3 px-4 pt-4 sm:flex-row sm:items-start sm:justify-between sm:px-6 sm:pt-5">
                 <div>
-                  <h2 className="text-base font-semibold tracking-tight">Mission calendar</h2>
+                  <h2 className="text-base font-semibold tracking-tight">{t("cal.title")}</h2>
                   <p className="mt-1 text-[13px] text-muted-foreground">
-                    <span className="tabular">{Math.round(ratio * 100)}%</span> of monthly target
+                    <span className="tabular">{Math.round(ratio * 100)}%</span> {t("cal.ofTarget")}
                   </p>
                 </div>
                 <div className="flex items-center justify-between gap-1 rounded-xl border bg-zinc-50 p-1 sm:border-0 sm:bg-transparent sm:p-0">
-                  <Button variant="outline" size="icon" aria-label="Previous month" onClick={() => current && goMonth(shiftMonth(current, -1))}>
-                    <ChevronLeft />
+                  <Button variant="outline" size="icon" aria-label={t("cal.prev")} onClick={() => current && goMonth(shiftMonth(current, -1))}>
+                    <ChevronLeft className="rtl:rotate-180" />
                   </Button>
                   <b className="tabular min-w-32 text-center font-medium" aria-live="polite">
-                    {current ? monthName(current) : " "}
+                    {current ? monthName(current, false, locale) : " "}
                   </b>
-                  <Button variant="outline" size="icon" aria-label="Next month" onClick={() => current && goMonth(shiftMonth(current, 1))}>
-                    <ChevronRight />
+                  <Button variant="outline" size="icon" aria-label={t("cal.next")} onClick={() => current && goMonth(shiftMonth(current, 1))}>
+                    <ChevronRight className="rtl:rotate-180" />
                   </Button>
                 </div>
               </div>
               <div className="px-4 pt-5 pb-5 sm:px-6 sm:pb-6">
                 <div className="mb-4 h-2 overflow-hidden rounded-full bg-zinc-100">
                   <motion.div
-                    className="h-full origin-left rounded-full bg-zinc-900"
+                    className="h-full origin-left rounded-full bg-zinc-900 rtl:origin-right"
                     initial={{ scaleX: 0 }}
                     animate={{ scaleX: ratio }}
                     transition={{ duration: 0.9, ease: EASE }}
@@ -128,10 +130,10 @@ export function Planner() {
                 )}
                 <div className="mt-4 flex flex-wrap justify-between gap-x-4 gap-y-2 border-t pt-4 text-xs text-muted-foreground">
                   <div className="flex gap-3.5">
-                    <span className="flex items-center gap-1.5"><i className="size-2.5 rounded-[3px] bg-zinc-900" />Scheduled</span>
-                    <span className="flex items-center gap-1.5"><i className="size-2.5 rounded-[3px] border border-zinc-300 bg-white" />Available</span>
+                    <span className="flex items-center gap-1.5"><i className="size-2.5 rounded-[3px] bg-zinc-900" />{t("cal.scheduled")}</span>
+                    <span className="flex items-center gap-1.5"><i className="size-2.5 rounded-[3px] border border-zinc-300 bg-white" />{t("cal.available")}</span>
                   </div>
-                  <span>Tap a free day to plan it</span>
+                  <span>{t("cal.tapHint")}</span>
                 </div>
               </div>
             </Card>
@@ -140,17 +142,17 @@ export function Planner() {
           <Reveal as="section" id="missions">
             <Card className="gap-0 rounded-2xl py-0 shadow-xs ring-zinc-200">
               <div className="px-4 pt-4 sm:px-6 sm:pt-5">
-                <h2 className="text-base font-semibold tracking-tight">Monthly missions</h2>
+                <h2 className="text-base font-semibold tracking-tight">{t("list.title")}</h2>
                 <p className="mt-1 text-[13px] text-muted-foreground">
-                  {current ? `${rows.length} ${rows.length === 1 ? "mission" : "missions"} in ${monthName(current)}` : "Loading…"}
+                  {current ? t(rows.length === 1 ? "list.count1" : "list.countN", { n: rows.length, month: monthName(current, false, locale) }) : t("list.loading")}
                 </p>
               </div>
               <div className="px-4 pt-2 pb-3 sm:px-6">
                 {missions && rows.length === 0 ? (
                   <div className="grid justify-items-center gap-1 py-8 text-center text-[13px] text-muted-foreground">
                     <CalendarDays className="mb-1.5 size-5 text-foreground" />
-                    <b className="text-sm font-medium text-foreground">No missions this month</b>
-                    Pick a day in the calendar and register your first visit.
+                    <b className="text-sm font-medium text-foreground">{t("list.emptyTitle")}</b>
+                    {t("list.emptyText")}
                   </div>
                 ) : (
                   <div className="divide-y">
@@ -201,17 +203,20 @@ function Calendar({
   month, dir, today, selected, busy, onPick,
 }: { month: string; dir: number; today: string; selected: string; busy: Set<string>; onPick: (d: string) => void }) {
   const reduce = useReducedMotion();
+  const { t, locale, rtl } = useT();
   const [y, m] = month.split("-").map(Number);
+  // Weekday names Sun…Sat in the current language (1 Jan 2023 was a Sunday).
+  const weekdays = Array.from({ length: 7 }, (_, i) => new Date(2023, 0, 1 + i).toLocaleDateString(locale, { weekday: "short" }));
   const lead = new Date(y, m - 1, 1).getDay();
   const days = new Date(y, m, 0).getDate();
   return (
     <motion.div
       className="grid grid-cols-7 gap-1"
-      initial={reduce || !dir ? false : { opacity: 0, x: dir * 24 }}
+      initial={reduce || !dir ? false : { opacity: 0, x: dir * 24 * (rtl ? -1 : 1) }}
       animate={{ opacity: 1, x: 0 }}
       transition={{ duration: 0.45, ease: EASE }}
     >
-      {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((d) => (
+      {weekdays.map((d) => (
         <span key={d} className="pb-2 text-center text-xs font-medium text-muted-foreground">{d}</span>
       ))}
       {Array.from({ length: lead }, (_, i) => <span key={`e${i}`} />)}
@@ -225,7 +230,7 @@ function Calendar({
             type="button"
             whileTap={{ scale: 0.9 }}
             onClick={() => onPick(key)}
-            aria-label={`${fmtDate(key, { weekday: "long", day: "numeric", month: "long" })}${isBusy ? ", scheduled" : ""}`}
+            aria-label={`${fmtDate(key, { weekday: "long", day: "numeric", month: "long" }, locale)}${isBusy ? t("cal.scheduledAria") : ""}`}
             aria-pressed={isSel}
             className={cn(
               "tabular relative aspect-square max-h-13 rounded-[9px] text-sm transition-colors duration-150 outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
@@ -245,16 +250,17 @@ function Calendar({
 
 function MissionItem({ mission: r, open, onToggle }: { mission: MissionSummary; open: boolean; onToggle: () => void }) {
   const d = new Date(`${r.day}T00:00`);
+  const { locale, work, area } = useT();
   return (
     <div id={`mission-${r.id}`}>
-      <button type="button" onClick={onToggle} aria-pressed={open} className="flex w-full items-center gap-3 rounded-lg py-3 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
+      <button type="button" onClick={onToggle} aria-pressed={open} className="flex w-full items-center gap-3 rounded-lg py-3 text-start outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
         <span className={cn("grid size-11 shrink-0 content-center justify-items-center rounded-[10px] leading-tight transition-colors duration-300", open ? "bg-zinc-900 text-white" : "bg-zinc-100")}>
           <b className="text-base font-semibold">{d.getDate()}</b>
-          <small className="text-[10px] tracking-wider uppercase opacity-70">{d.toLocaleDateString("en-GB", { weekday: "short" })}</small>
+          <small className="text-[10px] tracking-wider uppercase opacity-70">{d.toLocaleDateString(locale, { weekday: "short" })}</small>
         </span>
         <span className="grid min-w-0 flex-1">
-          <b className="truncate font-medium">{r.area}</b>
-          <small className="truncate text-xs text-muted-foreground">{r.work} · {r.ref}</small>
+          <b className="truncate font-medium">{area(r.area)}</b>
+          <small className="truncate text-xs text-muted-foreground">{work(r.work)} · <bdi className="font-mono">{r.ref}</bdi></small>
         </span>
         <StatusBadge status={r.status} />
       </button>
@@ -274,6 +280,7 @@ function MissionForm({
   onSaved: (id: string, day: string) => void;
 }) {
   const formRef = useRef<HTMLFormElement>(null);
+  const { t, lang, rtl, server, work: workLabel } = useT();
   const [work, setWork] = useState<WorkType>("Electrical works");
   const [engineer, setEngineer] = useState("");
   const [area, setArea] = useState("");
@@ -298,42 +305,43 @@ function MissionForm({
       setLocating(false);
     };
     if (!window.isSecureContext)
-      return fail("Location needs a secure (https) connection. Open the site over https, or type the place manually.");
-    if (!navigator.geolocation) return fail("This browser can't share location. Type the place manually.");
+      return fail(t("loc.https"));
+    if (!navigator.geolocation) return fail(t("loc.unsupported"));
 
     try {
       const perm = await navigator.permissions?.query({ name: "geolocation" });
       if (perm?.state === "denied")
-        return fail("Location is blocked for this site. Allow it in your browser's site settings (tap the icon left of the address bar), then tap Locate again.");
+        return fail(t("loc.blocked"));
     } catch {
       /* Permissions API not supported (older Safari) — the prompt still appears below. */
     }
 
     setLocating(true);
-    setLocMsg({ text: "Waiting for location permission…" });
+    setLocMsg({ text: t("loc.waiting") });
 
     const onSuccess = async ({ coords: c }: GeolocationPosition) => {
       const lat = c.latitude.toFixed(6), lng = c.longitude.toFixed(6);
-      const accuracy = `accurate to ${Math.round(c.accuracy)} m`;
+      const accuracy = Math.round(c.accuracy);
       setCoords(`${lat},${lng}`);
-      setLocMsg({ text: "Finding the place name…" });
+      setLocMsg({ text: t("loc.finding") });
       let name: string | null = null;
       let geoArea: string | null = null;
       try {
-        const res = await fetch(`/api/geocode?lat=${lat}&lng=${lng}`);
+        const res = await fetch(`/api/geocode?lat=${lat}&lng=${lng}&lang=${lang}`);
         if (res.ok) ({ name, area: geoArea } = await res.json());
       } catch {
         /* offline or lookup down: fall back to coordinates below */
       }
       // Prefer an area from our list (the lookup's district, else the nearest centre).
-      const known = AREAS.find((a) => geoArea && a.toLowerCase() === geoArea.toLowerCase()) ?? nearestArea(c.latitude, c.longitude);
+      const g = geoArea?.toLowerCase();
+      const known = AREAS.find((a) => g && (a.toLowerCase() === g || AREA_AR[a] === geoArea)) ?? nearestArea(c.latitude, c.longitude);
       if (known) setArea((a) => a || known);
       if (name) {
         setPlace(name);
-        setLocMsg({ text: `Location found · GPS saved for the map · ${accuracy}` });
+        setLocMsg({ text: t("loc.found", { m: accuracy }) });
       } else {
         setPlace(`${lat}, ${lng}`);
-        setLocMsg({ text: `Couldn't find a place name, so the GPS coordinates were added · ${accuracy}` });
+        setLocMsg({ text: t("loc.noName", { m: accuracy }) });
       }
       setLocating(false);
     };
@@ -341,10 +349,10 @@ function MissionForm({
       navigator.geolocation.getCurrentPosition(
         onSuccess,
         (err) => {
-          if (err.code === err.PERMISSION_DENIED) return fail("Permission denied. Allow location for this site, then tap Locate again.");
+          if (err.code === err.PERMISSION_DENIED) return fail(t("loc.denied"));
           // GPS can time out indoors: retry once with network-based location.
           if (highAccuracy) return request(false);
-          fail("Couldn't get your location. Move to an open area or type the place manually.");
+          fail(t("loc.failed"));
         },
         { enableHighAccuracy: highAccuracy, timeout: highAccuracy ? 10000 : 15000, maximumAge: 60000 },
       );
@@ -364,10 +372,10 @@ function MissionForm({
       );
       setArea(""); setPlace(""); setCoords(""); setReason(""); setDoc(null); setPhotos([]); setLocMsg(null); setWork("Electrical works");
       setFormKey((k) => k + 1); // remount inputs so :user-invalid styling clears
-      toast.success("Mission saved", { description: `${saved.ref} · sent to admin for review` });
+      toast.success(t("toast.saved"), { description: t("toast.savedDesc", { ref: saved.ref }) });
       onSaved(saved.id, savedDay);
     } catch (err) {
-      toast.error("Could not save", { description: err instanceof Error ? err.message : "Check your connection and try again." });
+      toast.error(t("toast.saveFailed"), { description: err instanceof Error ? server(err.message) : t("toast.checkConnection") });
     } finally {
       setSaving(false);
     }
@@ -376,12 +384,12 @@ function MissionForm({
   return (
     <Card className="gap-0 rounded-2xl py-0 shadow-xs ring-zinc-200">
       <div className="px-4 pt-4 sm:px-6 sm:pt-5">
-        <h2 className="text-base font-semibold tracking-tight">Register a mission</h2>
-        <p className="mt-1 text-[13px] text-muted-foreground">Fields marked optional can be left empty.</p>
+        <h2 className="text-base font-semibold tracking-tight">{t("form.title")}</h2>
+        <p className="mt-1 text-[13px] text-muted-foreground">{t("form.subtitle")}</p>
       </div>
       <form key={formKey} ref={formRef} noValidate onSubmit={submit} className="grid gap-5 px-4 pt-5 pb-5 sm:px-6 sm:pb-6">
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Visit date" htmlFor="day">
+          <Field label={t("form.date")} htmlFor="day">
             <Input
               key={flash}
               id="day"
@@ -392,20 +400,20 @@ function MissionForm({
               className={cn(field, flash > 0 && "ring-flash")}
             />
           </Field>
-          <Field label="Engineer name" htmlFor="engineer" optional>
+          <Field label={t("form.engineer")} htmlFor="engineer" optional>
             <IconInput icon={<User />}>
-              <Input id="engineer" autoComplete="name" placeholder="Your full name" value={engineer} onChange={(e) => setEngineer(e.target.value)} className={cn(field, "pl-9")} />
+              <Input id="engineer" autoComplete="name" placeholder={t("form.engineerPh")} value={engineer} onChange={(e) => setEngineer(e.target.value)} className={cn(field, "ps-9")} />
             </IconInput>
           </Field>
         </div>
 
         <fieldset className="grid gap-2">
-          <legend className="mb-2 text-sm font-medium">Work type</legend>
+          <legend className="mb-2 text-sm font-medium">{t("form.workType")}</legend>
           <div className="grid gap-2.5 sm:grid-cols-2">
             {([
-              ["Electrical works", "Substations, cables, panels", Zap],
-              ["Civil works", "Structures, roads, sites", Building2],
-            ] as const).map(([value, sub, Icon]) => (
+              ["Electrical works", Zap],
+              ["Civil works", Building2],
+            ] as const).map(([value, Icon]) => (
               <label
                 key={value}
                 className={cn(
@@ -418,10 +426,10 @@ function MissionForm({
                   <Icon className="size-4" />
                 </span>
                 <span className="min-w-0">
-                  <b className="block font-medium">{value}</b>
-                  <small className="block text-xs leading-snug text-muted-foreground">{sub}</small>
+                  <b className="block font-medium">{workLabel(value)}</b>
+                  <small className="block text-xs leading-snug text-muted-foreground">{t(`work.${value}.sub`)}</small>
                 </span>
-                <span className={cn("ml-auto grid size-4 shrink-0 place-items-center rounded-full border transition-colors", work === value ? "border-zinc-900" : "border-zinc-400")}>
+                <span className={cn("ms-auto grid size-4 shrink-0 place-items-center rounded-full border transition-colors", work === value ? "border-zinc-900" : "border-zinc-400")}>
                   <motion.span className="size-2 rounded-full bg-zinc-900" initial={false} animate={{ scale: work === value ? 1 : 0 }} transition={{ duration: 0.25, ease: EASE }} />
                 </span>
               </label>
@@ -429,32 +437,32 @@ function MissionForm({
           </div>
         </fieldset>
 
-        <Field label="Area" htmlFor="area">
+        <Field label={t("form.area")} htmlFor="area">
           <IconInput icon={<MapPin />}>
-            <Input id="area" required list="areas" autoComplete="off" placeholder="Select or enter an area" value={area} onChange={(e) => setArea(e.target.value)} className={cn(field, "pl-9")} />
+            <Input id="area" required list="areas" autoComplete="off" placeholder={t("form.areaPh")} value={area} onChange={(e) => setArea(e.target.value)} className={cn(field, "ps-9")} />
           </IconInput>
-          <datalist id="areas">{areas.map((a) => <option key={a} value={a} />)}</datalist>
+          <datalist id="areas">{areas.map((a) => <option key={a} value={a} label={rtl ? AREA_AR[a] : undefined} />)}</datalist>
         </Field>
 
-        <Field label="Current location" htmlFor="place" optional>
+        <Field label={t("form.location")} htmlFor="place" optional>
           <div className="flex gap-2">
             <IconInput icon={<LocateFixed />} className="flex-1">
-              <Input id="place" placeholder="Tap Locate or type the place name" value={place} onChange={(e) => setPlace(e.target.value)} className={cn(field, "pl-9")} />
+              <Input id="place" placeholder={t("form.locationPh")} value={place} onChange={(e) => setPlace(e.target.value)} className={cn(field, "ps-9")} />
             </IconInput>
             <Button type="button" variant="outline" className="h-10 px-3.5" onClick={locate} disabled={locating}>
-              {locating ? <Loader2 className="animate-spin" /> : <LocateFixed />} Locate
+              {locating ? <Loader2 className="animate-spin" /> : <LocateFixed />} {t("form.locate")}
             </Button>
           </div>
           {locMsg && <p role="status" className={cn("text-[12.5px]", locMsg.err ? "text-destructive" : "text-muted-foreground")}>{locMsg.text}</p>}
         </Field>
 
-        <Field label="Reason for visit" htmlFor="reason" extra={<span className="tabular font-normal text-muted-foreground">{reason.length}/500</span>}>
+        <Field label={t("form.reason")} htmlFor="reason" extra={<span className="tabular font-normal text-muted-foreground">{reason.length}/500</span>}>
           <Textarea
             id="reason"
             required
             maxLength={500}
             rows={4}
-            placeholder="Describe the purpose of the visit"
+            placeholder={t("form.reasonPh")}
             value={reason}
             onChange={(e) => setReason(e.target.value)}
             className={cn(field, "h-auto min-h-26 py-2.5")}
@@ -464,20 +472,20 @@ function MissionForm({
         <div className="h-px bg-border" />
 
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Official document" optional>
-            <DropZone icon={<FileText />} title="Upload document" hint="PDF, Word or image · drag & drop" onFiles={(f) => f[0] && setDoc(f[0])} />
+          <Field label={t("form.document")} optional>
+            <DropZone icon={<FileText />} title={t("form.uploadDoc")} hint={t("form.uploadDocHint")} onFiles={(f) => f[0] && setDoc(f[0])} />
             {doc && (
-              <motion.span initial={{ opacity: 0, scale: 0.92 }} animate={{ opacity: 1, scale: 1 }} className="inline-flex h-8 max-w-full items-center gap-2 justify-self-start rounded-lg border bg-white pr-1.5 pl-2.5 text-[13px]">
+              <motion.span initial={{ opacity: 0, scale: 0.92 }} animate={{ opacity: 1, scale: 1 }} className="inline-flex h-8 max-w-full items-center gap-2 justify-self-start rounded-lg border bg-white ps-2.5 pe-1.5 text-[13px]">
                 <FileText className="size-3.5 shrink-0" />
                 <span className="truncate">{doc.name} · {fileSize(doc.size)}</span>
-                <button type="button" aria-label="Remove document" onClick={() => setDoc(null)} className="grid size-5.5 place-items-center rounded-md text-muted-foreground hover:bg-zinc-100 hover:text-foreground">
+                <button type="button" aria-label={t("form.removeDoc")} onClick={() => setDoc(null)} className="grid size-5.5 place-items-center rounded-md text-muted-foreground hover:bg-zinc-100 hover:text-foreground">
                   <X className="size-3.5" />
                 </button>
               </motion.span>
             )}
           </Field>
-          <Field label="Mission photos" optional>
-            <DropZone icon={<ImageIcon />} title="Add photos" hint="Multiple images · drag & drop" multiple accept="image/*" onFiles={(f) => setPhotos((p) => [...p, ...f.filter(isImage)])} />
+          <Field label={t("form.photos")} optional>
+            <DropZone icon={<ImageIcon />} title={t("form.addPhotos")} hint={t("form.addPhotosHint")} multiple accept="image/*" onFiles={(f) => setPhotos((p) => [...p, ...f.filter(isImage)])} />
             {photos.length > 0 && (
               <div className="grid grid-cols-[repeat(auto-fill,minmax(72px,1fr))] gap-2">
                 <AnimatePresence>
@@ -493,10 +501,10 @@ function MissionForm({
         <div>
           <Button type="submit" disabled={saving} className="h-11 w-full text-[15px] hover:bg-zinc-800">
             {saving ? <Loader2 className="animate-spin" /> : <Check />}
-            {saving ? "Saving…" : "Save mission"}
+            {saving ? t("form.saving") : t("form.save")}
           </Button>
           <p className="mt-2.5 flex items-center justify-center gap-1.5 text-xs text-muted-foreground">
-            <Lock className="size-3" /> Sent securely to the admin panel for review. Files are stored privately.
+            <Lock className="size-3 shrink-0" /> {t("form.secure")}
           </p>
         </div>
       </form>
@@ -507,11 +515,12 @@ function MissionForm({
 function Field({
   label, htmlFor, optional, extra, children,
 }: { label: string; htmlFor?: string; optional?: boolean; extra?: React.ReactNode; children: React.ReactNode }) {
+  const { t } = useT();
   return (
     <div className="grid content-start gap-2">
       <Label htmlFor={htmlFor} className="flex justify-between gap-2 text-sm">
         <span>{label}</span>
-        {optional ? <span className="font-normal text-muted-foreground">Optional</span> : extra}
+        {optional ? <span className="font-normal text-muted-foreground">{t("form.optional")}</span> : extra}
       </Label>
       {children}
     </div>
@@ -521,7 +530,7 @@ function Field({
 function IconInput({ icon, className, children }: { icon: React.ReactNode; className?: string; children: React.ReactNode }) {
   return (
     <div className={cn("relative min-w-0", className)}>
-      <span className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted-foreground [&_svg]:size-4">{icon}</span>
+      <span className="pointer-events-none absolute top-1/2 start-3 -translate-y-1/2 text-muted-foreground [&_svg]:size-4">{icon}</span>
       {children}
     </div>
   );
@@ -557,6 +566,7 @@ function DropZone({
 
 function Thumb({ file, onRemove }: { file: File; onRemove: () => void }) {
   const url = useObjectUrl(file);
+  const { t } = useT();
   return (
     <motion.div
       layout
@@ -568,7 +578,7 @@ function Thumb({ file, onRemove }: { file: File; onRemove: () => void }) {
     >
       {/* eslint-disable-next-line @next/next/no-img-element */}
       {url && <img src={url} alt={file.name} className="size-full object-cover" />}
-      <button type="button" aria-label={`Remove ${file.name}`} onClick={onRemove} className="absolute top-1 right-1 grid size-5.5 place-items-center rounded-full bg-zinc-950/70 text-white">
+      <button type="button" aria-label={t("form.remove", { name: file.name })} onClick={onRemove} className="absolute top-1 end-1 grid size-5.5 place-items-center rounded-full bg-zinc-950/70 text-white">
         <X className="size-3" />
       </button>
     </motion.div>
