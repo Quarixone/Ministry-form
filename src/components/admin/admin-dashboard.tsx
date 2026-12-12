@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useLenis } from "lenis/react";
 import { toast } from "sonner";
@@ -11,8 +12,8 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
-  MONTHLY_TARGET, type Mission, type MissionStatus, fileSize, fmtDate, isImage, missionsDb, refOf,
-  useMissions, useObjectUrl, useToday,
+  MONTHLY_TARGET, type Mission, type MissionFile, type MissionStatus, fileSize, fileUrl, fmtDate, isImage, missionsApi,
+  useMissions, useToday,
 } from "@/lib/missions";
 import { CountUp, EASE } from "@/components/motion";
 import { StatusBadge } from "@/components/status-badge";
@@ -38,20 +39,30 @@ const pop =
 
 export function AdminDashboard({ defaultSidebarOpen = true }: { defaultSidebarOpen?: boolean }) {
   const today = useToday();
-  const { missions } = useMissions();
+  const { missions, admin, error } = useMissions<Mission>();
+  const router = useRouter();
   const lenis = useLenis();
   const reduce = useReducedMotion();
   const [tab, setTab] = useState<Tab>("all");
   const [q, setQ] = useState("");
   const [limit, setLimit] = useState(PAGE);
-  const [activeId, setActiveId] = useState<number | null>(null);
-  const known = useRef<Set<number> | null>(null);
+  const [activeId, setActiveId] = useState<string | null>(null);
+  const known = useRef<Set<string> | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
 
-  const all = useMemo(() => (missions ?? []).slice().sort((a, b) => b.day.localeCompare(a.day) || b.id - a.id), [missions]);
+  const all = useMemo(() => (missions ?? []).slice().sort((a, b) => b.day.localeCompare(a.day) || b.id.localeCompare(a.id)), [missions]);
   const active = all.find((m) => m.id === activeId) ?? null;
   const thisMonth = today?.slice(0, 7) ?? "";
   const loading = missions === null || today === null;
+
+  // Session expired (e.g. after 8 hours): go back to sign in.
+  useEffect(() => {
+    if (admin === false) router.replace("/admin/login");
+  }, [admin, router]);
+
+  useEffect(() => {
+    if (error) toast.error("Could not load missions", { id: "load-error", description: error });
+  }, [error]);
 
   // Announce missions that arrive while the dashboard is open.
   useEffect(() => {
@@ -60,7 +71,7 @@ export function AdminDashboard({ defaultSidebarOpen = true }: { defaultSidebarOp
       const added = missions.filter((m) => !known.current!.has(m.id));
       if (added.length)
         toast.info(added.length > 1 ? `${added.length} new missions received` : "New mission received", {
-          description: added.map((m) => `${refOf(m)} · ${m.area}`).join(", "),
+          description: added.map((m) => `${m.ref} · ${m.area}`).join(", "),
           action: added.length === 1 ? { label: "View", onClick: () => setActiveId(added[0].id) } : undefined,
         });
     }
@@ -97,7 +108,7 @@ export function AdminDashboard({ defaultSidebarOpen = true }: { defaultSidebarOp
     return all.filter(
       (m) =>
         (tab === "all" || m.status === tab) &&
-        (!needle || [refOf(m), m.area, m.engineer, m.reason, m.place, m.work].some((v) => v.toLowerCase().includes(needle))),
+        (!needle || [m.ref, m.area, m.engineer, m.reason, m.place, m.work].some((v) => v.toLowerCase().includes(needle))),
     );
   }, [all, q, tab]);
   const shown = filtered.slice(0, limit);
@@ -114,16 +125,16 @@ export function AdminDashboard({ defaultSidebarOpen = true }: { defaultSidebarOp
 
   const setStatus = async (m: Mission, status: MissionStatus) => {
     try {
-      await missionsDb.put({ ...m, status, reviewedAt: new Date().toISOString() });
-      toast.success(`Mission ${status.toLowerCase()}`, { description: `${refOf(m)} · ${m.area}` });
-    } catch {
-      toast.error("Could not update the mission");
+      await missionsApi.setStatus(m.id, status);
+      toast.success(`Mission ${status.toLowerCase()}`, { description: `${m.ref} · ${m.area}` });
+    } catch (e) {
+      toast.error("Could not update the mission", { description: e instanceof Error ? e.message : undefined });
     }
   };
 
   const exportCsv = () => {
     const cols: [string, (m: Mission) => string | number][] = [
-      ["Reference", refOf], ["Visit date", (m) => m.day], ["Work type", (m) => m.work], ["Area", (m) => m.area],
+      ["Reference", (m) => m.ref], ["Visit date", (m) => m.day], ["Work type", (m) => m.work], ["Area", (m) => m.area],
       ["Engineer", (m) => m.engineer], ["Location", (m) => m.place], ["Reason", (m) => m.reason], ["Status", (m) => m.status],
       ["Files", (m) => m.files.length], ["Submitted", (m) => m.createdAt ?? ""],
     ];
@@ -344,7 +355,7 @@ function MissionCard({
       onKeyDown={(e) => { if (e.key === "Enter") onOpen(); }}
       tabIndex={0}
       role="button"
-      aria-label={`Open ${refOf(m)}, ${m.area}`}
+      aria-label={`Open ${m.ref}, ${m.area}`}
     >
       <div className="flex items-start gap-3">
         <span className="grid size-12 shrink-0 content-center justify-items-center rounded-xl bg-zinc-100 leading-tight transition-colors duration-300 group-hover:bg-zinc-900 group-hover:text-white">
@@ -352,7 +363,7 @@ function MissionCard({
           <small className="text-[10px] tracking-wider uppercase opacity-70">{d.toLocaleDateString("en-GB", { month: "short" })}</small>
         </span>
         <div className="min-w-0 flex-1">
-          <p className="font-mono text-xs text-muted-foreground">{refOf(m)}</p>
+          <p className="font-mono text-xs text-muted-foreground">{m.ref}</p>
           <h3 className="truncate text-base font-semibold">{m.area}</h3>
           <p className="flex items-center gap-1.5 text-[13px] text-muted-foreground"><Work className="size-3.5" />{m.work}</p>
         </div>
@@ -380,8 +391,9 @@ function MissionCard({
 /* ---------------- Detail sheet ---------------- */
 
 function MissionDetail({ mission: m, onStatus, onClose }: { mission: Mission; onStatus: (s: MissionStatus) => void; onClose: () => void }) {
-  const docs = m.files.filter((f) => !isImage(f));
-  const photos = m.files.filter(isImage);
+  const indexed = m.files.map((file, index) => ({ file, url: fileUrl(m, index), download: fileUrl(m, index, true) }));
+  const docs = indexed.filter((f) => !isImage(f.file));
+  const photos = indexed.filter((f) => isImage(f.file));
   const coords = m.place.match(COORDS);
   const when = (s?: string | null) => (s ? new Date(s).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" }) : null);
 
@@ -389,7 +401,7 @@ function MissionDetail({ mission: m, onStatus, onClose }: { mission: Mission; on
     <>
       <SheetHeader className="border-b px-6 py-5 pr-14">
         <SheetTitle className="flex flex-wrap items-center gap-2.5 text-lg font-semibold tracking-tight">
-          <span className="font-mono">{refOf(m)}</span>
+          <span className="font-mono">{m.ref}</span>
           <StatusBadge status={m.status} />
         </SheetTitle>
         <SheetDescription>{m.area} · {m.work}</SheetDescription>
@@ -420,13 +432,13 @@ function MissionDetail({ mission: m, onStatus, onClose }: { mission: Mission; on
 
         <section>
           <h3 className="mb-2.5 flex justify-between text-[13px] font-semibold">Documents <span className="font-normal text-muted-foreground">{docs.length}</span></h3>
-          {docs.length ? <div className="grid gap-2">{docs.map((f, i) => <DocRow key={i} file={f} />)}</div> : <p className="text-[13px] text-muted-foreground">No documents attached.</p>}
+          {docs.length ? <div className="grid gap-2">{docs.map((f) => <DocRow key={f.url} {...f} />)}</div> : <p className="text-[13px] text-muted-foreground">No documents attached.</p>}
         </section>
 
         <section>
           <h3 className="mb-2.5 flex justify-between text-[13px] font-semibold">Photos <span className="font-normal text-muted-foreground">{photos.length}</span></h3>
           {photos.length ? (
-            <div className="grid grid-cols-3 gap-2">{photos.map((f, i) => <Photo key={i} file={f} i={i} />)}</div>
+            <div className="grid grid-cols-3 gap-2">{photos.map((f, i) => <Photo key={f.url} {...f} i={i} />)}</div>
           ) : (
             <p className="text-[13px] text-muted-foreground">No photos attached.</p>
           )}
@@ -442,7 +454,7 @@ function MissionDetail({ mission: m, onStatus, onClose }: { mission: Mission; on
           </AlertDialogTrigger>
           <AlertDialogContent>
             <AlertDialogHeader>
-              <AlertDialogTitle>Delete {refOf(m)}?</AlertDialogTitle>
+              <AlertDialogTitle>Delete {m.ref}?</AlertDialogTitle>
               <AlertDialogDescription>The mission and all its files will be permanently removed. This cannot be undone.</AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>
@@ -450,9 +462,13 @@ function MissionDetail({ mission: m, onStatus, onClose }: { mission: Mission; on
               <AlertDialogAction
                 className="bg-destructive text-white hover:bg-destructive/90"
                 onClick={async () => {
-                  onClose();
-                  await missionsDb.remove(m.id);
-                  toast.success("Mission deleted", { description: refOf(m) });
+                  try {
+                    await missionsApi.remove(m.id);
+                    onClose();
+                    toast.success("Mission deleted", { description: m.ref });
+                  } catch (e) {
+                    toast.error("Could not delete the mission", { description: e instanceof Error ? e.message : undefined });
+                  }
                 }}
               >
                 Delete
@@ -477,8 +493,9 @@ function Detail({ label, wide, children }: { label: string; wide?: boolean; chil
   );
 }
 
-function DocRow({ file }: { file: File }) {
-  const url = useObjectUrl(file);
+type FileLink = { file: MissionFile; url: string; download: string };
+
+function DocRow({ file, download }: FileLink) {
   return (
     <div className="flex items-center gap-3 rounded-xl border px-3 py-2.5">
       <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-zinc-100"><FileText className="size-4" /></span>
@@ -487,17 +504,16 @@ function DocRow({ file }: { file: File }) {
         <small className="text-xs text-muted-foreground">{fileSize(file.size)}</small>
       </span>
       <Button asChild variant="outline" size="sm" className="h-8 rounded-lg px-2.5">
-        <a href={url ?? undefined} download={file.name}><Download /> Download</a>
+        <a href={download} download={file.name}><Download /> Download</a>
       </Button>
     </div>
   );
 }
 
-function Photo({ file, i }: { file: File; i: number }) {
-  const url = useObjectUrl(file);
+function Photo({ file, url, i }: FileLink & { i: number }) {
   return (
     <motion.a
-      href={url ?? undefined}
+      href={url}
       target="_blank"
       rel="noopener noreferrer"
       initial={{ opacity: 0, scale: 0.92 }}
@@ -507,7 +523,7 @@ function Photo({ file, i }: { file: File; i: number }) {
       aria-label={`Open ${file.name}`}
     >
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      {url && <img src={url} alt={file.name} className="size-full object-cover transition-transform duration-500 group-hover:scale-105" />}
+      <img src={url} alt={file.name} loading="lazy" className="size-full object-cover transition-transform duration-500 group-hover:scale-105" />
     </motion.a>
   );
 }

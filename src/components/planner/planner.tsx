@@ -5,13 +5,13 @@ import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useLenis } from "lenis/react";
 import { toast } from "sonner";
 import {
-  CalendarCheck2, CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight, FileText, Hourglass,
-  ImageIcon, Loader2, Lock, LocateFixed, MapPin, Target, Trash2, User, X, Zap, Building2,
+  CalendarCheck2, CalendarDays, Check, ChevronLeft, ChevronRight, FileText, Hourglass,
+  ImageIcon, Loader2, Lock, LocateFixed, MapPin, Target, User, X, Zap, Building2,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
-  AREAS, MONTHLY_TARGET, type Mission, type WorkType, fileSize, fmtDate, isImage, missionsDb, monthName, nearestArea, pad,
-  refOf, shiftMonth, useMissions, useObjectUrl, useToday,
+  AREAS, MONTHLY_TARGET, type MissionSummary, type WorkType, fileSize, fmtDate, isImage, missionsApi, monthName, nearestArea, pad,
+  shiftMonth, useMissions, useObjectUrl, useToday,
 } from "@/lib/missions";
 import { CountUp, EASE, Reveal } from "@/components/motion";
 import { StatusBadge } from "@/components/status-badge";
@@ -20,10 +20,6 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import {
-  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
-  AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger,
-} from "@/components/ui/alert-dialog";
 
 const field =
   "h-10 rounded-lg bg-white px-3 text-[15px] shadow-xs md:text-sm user-invalid:border-destructive user-invalid:ring-3 user-invalid:ring-destructive/15";
@@ -34,7 +30,7 @@ export function Planner() {
   const [month, setMonth] = useState<string | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const [dir, setDir] = useState(0);
-  const [openId, setOpenId] = useState<number | null>(null);
+  const [openId, setOpenId] = useState<string | null>(null);
   const [flashDate, setFlashDate] = useState(0);
   const lenis = useLenis();
 
@@ -43,7 +39,7 @@ export function Planner() {
   const day = selected ?? today ?? "";
 
   const rows = useMemo(
-    () => (missions && current ? missions.filter((r) => r.day.startsWith(current)).sort((a, b) => a.day.localeCompare(b.day) || a.id - b.id) : []),
+    () => (missions && current ? missions.filter((r) => r.day.startsWith(current)).sort((a, b) => a.day.localeCompare(b.day) || a.id.localeCompare(b.id)) : []),
     [missions, current],
   );
   const busy = useMemo(() => new Set(rows.map((r) => r.day)), [rows]);
@@ -73,7 +69,7 @@ export function Planner() {
     if (window.matchMedia("(max-width: 1023px)").matches) scrollTo(document.getElementById("register"));
   };
 
-  const onSaved = (id: number, savedDay: string) => {
+  const onSaved = (id: string, savedDay: string) => {
     goMonth(savedDay.slice(0, 7));
     setOpenId(id);
     setTimeout(() => scrollTo(document.getElementById(`mission-${id}`), true), 450);
@@ -247,83 +243,22 @@ function Calendar({
   );
 }
 
-function MissionItem({ mission: r, open, onToggle }: { mission: Mission; open: boolean; onToggle: () => void }) {
+function MissionItem({ mission: r, open, onToggle }: { mission: MissionSummary; open: boolean; onToggle: () => void }) {
   const d = new Date(`${r.day}T00:00`);
-  const [deleting, setDeleting] = useState(false);
   return (
     <div id={`mission-${r.id}`}>
-      <button type="button" onClick={onToggle} aria-expanded={open} className="flex w-full items-center gap-3 rounded-lg py-3 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
+      <button type="button" onClick={onToggle} aria-pressed={open} className="flex w-full items-center gap-3 rounded-lg py-3 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
         <span className={cn("grid size-11 shrink-0 content-center justify-items-center rounded-[10px] leading-tight transition-colors duration-300", open ? "bg-zinc-900 text-white" : "bg-zinc-100")}>
           <b className="text-base font-semibold">{d.getDate()}</b>
           <small className="text-[10px] tracking-wider uppercase opacity-70">{d.toLocaleDateString("en-GB", { weekday: "short" })}</small>
         </span>
         <span className="grid min-w-0 flex-1">
           <b className="truncate font-medium">{r.area}</b>
-          <small className="truncate text-xs text-muted-foreground">{r.work} · {refOf(r)}</small>
+          <small className="truncate text-xs text-muted-foreground">{r.work} · {r.ref}</small>
         </span>
         <StatusBadge status={r.status} />
-        <ChevronDown className={cn("size-4 text-muted-foreground transition-transform duration-300", open && "rotate-180")} />
       </button>
-      <AnimatePresence initial={false}>
-        {open && (
-          <motion.div
-            initial={{ height: 0, opacity: 0 }}
-            animate={{ height: "auto", opacity: 1 }}
-            exit={{ height: 0, opacity: 0 }}
-            transition={{ duration: 0.4, ease: EASE }}
-            className="overflow-hidden"
-          >
-            <div className="grid gap-2.5 pb-4 text-[13px] sm:pl-14">
-              {r.engineer && <p className="flex items-center gap-2 text-muted-foreground"><User className="size-3.5" />{r.engineer}</p>}
-              {r.place && <p className="flex items-center gap-2 text-muted-foreground"><MapPin className="size-3.5" />{r.place}</p>}
-              <p className="break-words whitespace-pre-wrap">{r.reason}</p>
-              {r.files.length > 0 && (
-                <div className="flex flex-wrap gap-2">{r.files.map((f, i) => <FileChip key={i} file={f} />)}</div>
-              )}
-              <div>
-                <AlertDialog>
-                  <AlertDialogTrigger asChild>
-                    <Button variant="outline" size="sm" disabled={deleting}><Trash2 /> Delete mission</Button>
-                  </AlertDialogTrigger>
-                  <AlertDialogContent>
-                    <AlertDialogHeader>
-                      <AlertDialogTitle>Delete this mission?</AlertDialogTitle>
-                      <AlertDialogDescription>
-                        {refOf(r)} and its attached files will be removed from this device and the admin panel. This cannot be undone.
-                      </AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <AlertDialogFooter>
-                      <AlertDialogCancel>Cancel</AlertDialogCancel>
-                      <AlertDialogAction
-                        className="bg-destructive text-white hover:bg-destructive/90"
-                        onClick={async () => {
-                          setDeleting(true);
-                          await missionsDb.remove(r.id);
-                          toast.success("Mission deleted", { description: refOf(r) });
-                        }}
-                      >
-                        Delete
-                      </AlertDialogAction>
-                    </AlertDialogFooter>
-                  </AlertDialogContent>
-                </AlertDialog>
-              </div>
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
     </div>
-  );
-}
-
-function FileChip({ file }: { file: File }) {
-  const url = useObjectUrl(file);
-  const Icon = isImage(file) ? ImageIcon : FileText;
-  return (
-    <a href={url ?? undefined} download={file.name} className="inline-flex h-8 max-w-full items-center gap-2 rounded-lg border bg-white px-2.5 text-[13px] transition-colors hover:bg-zinc-100">
-      <Icon className="size-3.5 shrink-0" />
-      <span className="truncate">{file.name}</span>
-    </a>
   );
 }
 
@@ -336,7 +271,7 @@ function MissionForm({
   setDay: (d: string) => void;
   flash: number;
   knownAreas: string[];
-  onSaved: (id: number, day: string) => void;
+  onSaved: (id: string, day: string) => void;
 }) {
   const formRef = useRef<HTMLFormElement>(null);
   const [work, setWork] = useState<WorkType>("Electrical works");
@@ -404,16 +339,16 @@ function MissionForm({
     setSaving(true);
     try {
       const savedDay = day;
-      const id = await missionsDb.add({
-        day: savedDay, work, area: area.trim(), engineer: engineer.trim(), place: place.trim(), reason: reason.trim(),
-        files: [...(doc ? [doc] : []), ...photos], status: "Pending", createdAt: new Date().toISOString(),
-      });
+      const saved = await missionsApi.create(
+        { day: savedDay, work, area: area.trim(), engineer: engineer.trim(), place: place.trim(), reason: reason.trim() },
+        [...(doc ? [doc] : []), ...photos],
+      );
       setArea(""); setPlace(""); setReason(""); setDoc(null); setPhotos([]); setLocMsg(null); setWork("Electrical works");
       setFormKey((k) => k + 1); // remount inputs so :user-invalid styling clears
-      toast.success("Mission saved", { description: `${refOf({ id, day: savedDay })} · sent to admin for review` });
-      onSaved(id, savedDay);
-    } catch {
-      toast.error("Could not save", { description: "Check device storage and try again." });
+      toast.success("Mission saved", { description: `${saved.ref} · sent to admin for review` });
+      onSaved(saved.id, savedDay);
+    } catch (err) {
+      toast.error("Could not save", { description: err instanceof Error ? err.message : "Check your connection and try again." });
     } finally {
       setSaving(false);
     }
@@ -542,7 +477,7 @@ function MissionForm({
             {saving ? "Saving…" : "Save mission"}
           </Button>
           <p className="mt-2.5 flex items-center justify-center gap-1.5 text-xs text-muted-foreground">
-            <Lock className="size-3" /> Saved in this browser and shared with the admin panel on this device.
+            <Lock className="size-3" /> Sent securely to the admin panel for review. Files are stored privately.
           </p>
         </div>
       </form>
