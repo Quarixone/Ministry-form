@@ -34,10 +34,10 @@ export function nearestArea(lat: number, lng: number, maxKm = 15) {
 /* ---------- formatting helpers ---------- */
 export const pad = (n: number) => String(n).padStart(2, "0");
 export const iso = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-export const monthName = (ym: string, short = false) =>
-  new Date(`${ym}-01T00:00`).toLocaleString("en-GB", short ? { month: "short" } : { month: "long", year: "numeric" });
-export const fmtDate = (day: string, o: Intl.DateTimeFormatOptions = { day: "numeric", month: "short", year: "numeric" }) =>
-  new Date(`${day}T00:00`).toLocaleDateString("en-GB", o);
+export const monthName = (ym: string, short = false, locale = "en-GB") =>
+  new Date(`${ym}-01T00:00`).toLocaleString(locale, short ? { month: "short" } : { month: "long", year: "numeric" });
+export const fmtDate = (day: string, o: Intl.DateTimeFormatOptions = { day: "numeric", month: "short", year: "numeric" }, locale = "en-GB") =>
+  new Date(`${day}T00:00`).toLocaleDateString(locale, o);
 export const shiftMonth = (ym: string, n: number) => {
   const [y, m] = ym.split("-").map(Number);
   return iso(new Date(y, m - 1 + n, 1)).slice(0, 7);
