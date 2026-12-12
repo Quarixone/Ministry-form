@@ -5,7 +5,7 @@ import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useLenis } from "lenis/react";
 import { toast } from "sonner";
 import {
-  CalendarCheck2, CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight, Plus, FileText, Hourglass,
+  CalendarCheck2, CalendarDays, Check, ChevronDown, Clock3, ChevronLeft, ChevronRight, Plus, FileText, Hourglass,
   ImageIcon, Loader2, Lock, LocateFixed, MapPin, Target, User, X, Zap, Building2,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -230,11 +230,31 @@ const DOT: Record<MissionStatus, string> = {
   Rejected: "bg-[#ef4444]",
 };
 
+/** Day tiles: green with a checkmark when completed, red with a 3×3 dot grid when incomplete. */
+const TILE: Record<MissionStatus, string> = {
+  Approved: "bg-[#e7f6ee] text-[#18794e] hover:bg-[#d9f1e4]",
+  Pending: "bg-amber-50 text-amber-700 hover:bg-amber-100",
+  Rejected: "bg-[#fdecec] text-[#b42318] hover:bg-[#fbdede]",
+};
+const MARK: Record<MissionStatus, React.ReactNode> = {
+  Approved: (
+    <span className="grid size-4 place-items-center rounded-full bg-[#17b26a] sm:size-[18px]">
+      <Check className="size-2.5 text-white sm:size-3" strokeWidth={3.5} />
+    </span>
+  ),
+  Pending: <Clock3 className="size-4 text-amber-500 sm:size-[18px]" />,
+  Rejected: (
+    <span className="grid grid-cols-3 gap-[2px] sm:gap-[3px]">
+      {Array.from({ length: 9 }, (_, i) => <i key={i} className="size-[3px] rounded-full bg-[#ef4444] sm:size-1" />)}
+    </span>
+  ),
+};
+
 function Calendar({
   month, dir, today, selected, status, onPick,
 }: { month: string; dir: number; today: string; selected: string; status: Map<string, MissionStatus>; onPick: (d: string) => void }) {
   const reduce = useReducedMotion();
-  const { t, locale, rtl, status: statusLabel } = useT();
+  const { t, locale, rtl } = useT();
   const [y, m] = month.split("-").map(Number);
   const lead = new Date(y, m - 1, 1).getDay();
   const days = new Date(y, m, 0).getDate();
@@ -265,17 +285,17 @@ function Calendar({
             type="button"
             whileTap={{ scale: 0.92 }}
             onClick={() => onPick(key)}
-            aria-label={`${fmtDate(key, { weekday: "long", day: "numeric", month: "long" }, locale)}${st ? ` · ${statusLabel(st)}` : ""}`}
+            aria-label={`${fmtDate(key, { weekday: "long", day: "numeric", month: "long" }, locale)}${st ? ` · ${t(`plan.${st}`)}` : ""}`}
             aria-pressed={isSel}
             className={cn(
-              "tabular relative flex h-12 flex-col items-center justify-center gap-0.5 rounded-xl text-sm font-semibold transition-colors duration-150 outline-none focus-visible:ring-3 focus-visible:ring-ring/50 sm:h-16 sm:gap-1 sm:text-[15px]",
-              "bg-slate-100/70 font-bold text-slate-900 hover:bg-slate-100",
-              isToday && "text-primary",
-              isSel && "bg-white text-primary shadow-[inset_0_0_0_2px_var(--primary)]",
+              "tabular relative flex h-12 flex-col items-center justify-center gap-0.5 rounded-xl text-sm font-bold transition-colors duration-150 outline-none focus-visible:ring-3 focus-visible:ring-ring/50 sm:h-16 sm:gap-1 sm:text-[15px]",
+              st ? TILE[st] : "bg-slate-100/70 text-slate-900 hover:bg-slate-100",
+              isToday && !st && "text-primary",
+              isToday ? "shadow-[inset_0_0_0_2px_var(--primary)]" : isSel && "shadow-[inset_0_0_0_2px_var(--color-slate-400)]",
             )}
           >
             {i + 1}
-            {(st || isToday) && <span className={cn("absolute bottom-1.5 size-1.5 rounded-full sm:bottom-2.5", st ? DOT[st] : "bg-primary")} />}
+            {st && MARK[st]}
           </motion.button>
         );
       })}
