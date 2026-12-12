@@ -1,11 +1,11 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useLenis } from "lenis/react";
 import { toast } from "sonner";
 import {
-  CalendarCheck2, CalendarDays, Check, ChevronLeft, ChevronRight, FileText, Hourglass,
+  CalendarCheck2, CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight, Plus, FileText, Hourglass,
   ImageIcon, Loader2, Lock, LocateFixed, MapPin, Target, User, X, Zap, Building2,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -280,7 +280,7 @@ function MissionForm({
   onSaved: (id: string, day: string) => void;
 }) {
   const formRef = useRef<HTMLFormElement>(null);
-  const { t, lang, rtl, server, work: workLabel } = useT();
+  const { t, lang, server, work: workLabel } = useT();
   const [work, setWork] = useState<WorkType>("Electrical works");
   const [engineer, setEngineer] = useState("");
   const [area, setArea] = useState("");
@@ -438,10 +438,7 @@ function MissionForm({
         </fieldset>
 
         <Field label={t("form.area")} htmlFor="area">
-          <IconInput icon={<MapPin />}>
-            <Input id="area" required list="areas" autoComplete="off" placeholder={t("form.areaPh")} value={area} onChange={(e) => setArea(e.target.value)} className={cn(field, "ps-9")} />
-          </IconInput>
-          <datalist id="areas">{areas.map((a) => <option key={a} value={a} label={rtl ? AREA_AR[a] : undefined} />)}</datalist>
+          <AreaPicker id="area" value={area} onChange={setArea} options={areas} placeholder={t("form.areaPh")} />
         </Field>
 
         <Field label={t("form.location")} htmlFor="place" optional>
@@ -523,6 +520,140 @@ function Field({
         {optional ? <span className="font-normal text-muted-foreground">{t("form.optional")}</span> : extra}
       </Label>
       {children}
+    </div>
+  );
+}
+
+/**
+ * Area field: a styled dropdown list (same look on iPhone, Android and desktop) that also accepts typing.
+ * The stored value stays in English for known areas; Arabic users see and can type the Arabic names.
+ */
+function AreaPicker({
+  id, value, onChange, options, placeholder,
+}: { id: string; value: string; onChange: (v: string) => void; options: string[]; placeholder: string }) {
+  const { t, area: label } = useT();
+  const [open, setOpen] = useState(false);
+  const [draft, setDraft] = useState<string | null>(null); // text being typed; null = show the chosen value
+  const [active, setActive] = useState(0);
+  const boxRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const listId = useId();
+
+  const match = (text: string) => {
+    const v = text.trim().toLowerCase();
+    return options.find((o) => o.toLowerCase() === v || label(o).toLowerCase() === v);
+  };
+  const query = (draft ?? "").trim().toLowerCase();
+  const shown = query ? options.filter((o) => o.toLowerCase().includes(query) || label(o).toLowerCase().includes(query)) : options;
+  const typedNew = query && !match(draft!) ? draft!.trim() : null;
+  const items = [...shown.map((o) => ({ value: o, text: label(o), isNew: false })), ...(typedNew ? [{ value: typedNew, text: typedNew, isNew: true }] : [])];
+
+  const choose = (v: string) => {
+    onChange(v);
+    setDraft(null);
+    setOpen(false);
+  };
+  const close = () => {
+    if (draft !== null) onChange(match(draft) ?? draft.trim());
+    setDraft(null);
+    setOpen(false);
+  };
+
+  // Close when tapping anywhere else.
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: PointerEvent) => !boxRef.current?.contains(e.target as Node) && close();
+    document.addEventListener("pointerdown", onDown);
+    return () => document.removeEventListener("pointerdown", onDown);
+  });
+
+  const onKey = (e: React.KeyboardEvent) => {
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      if (!open) return setOpen(true);
+      setActive((i) => (items.length ? (i + (e.key === "ArrowDown" ? 1 : -1) + items.length) % items.length : 0));
+    } else if (e.key === "Enter" && open && items[active]) {
+      e.preventDefault();
+      choose(items[active].value);
+    } else if (e.key === "Escape" && open) {
+      e.preventDefault();
+      close();
+    }
+  };
+
+  return (
+    <div ref={boxRef} className="relative">
+      <IconInput icon={<MapPin />}>
+        <Input
+          ref={inputRef}
+          id={id}
+          required
+          role="combobox"
+          aria-expanded={open}
+          aria-controls={listId}
+          aria-autocomplete="list"
+          autoComplete="off"
+          placeholder={placeholder}
+          value={draft ?? (value ? label(value) : "")}
+          onFocus={() => setOpen(true)}
+          onClick={() => setOpen(true)}
+          onChange={(e) => {
+            setDraft(e.target.value);
+            onChange(match(e.target.value) ?? e.target.value);
+            setActive(0);
+            setOpen(true);
+          }}
+          onKeyDown={onKey}
+          className={cn(field, "ps-9 pe-10")}
+        />
+      </IconInput>
+      <button
+        type="button"
+        tabIndex={-1}
+        aria-label={t("form.areaPh")}
+        onClick={() => (open ? close() : (setOpen(true), setActive(Math.max(0, options.indexOf(value)))))}
+        className="absolute inset-y-0 end-0 grid w-10 place-items-center text-muted-foreground"
+      >
+        <ChevronDown className={cn("size-4 transition-transform duration-200", open && "rotate-180")} />
+      </button>
+
+      <AnimatePresence>
+        {open && items.length > 0 && (
+          <motion.ul
+            id={listId}
+            role="listbox"
+            data-lenis-prevent
+            initial={{ opacity: 0, y: -4, scale: 0.98 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -4, scale: 0.98, transition: { duration: 0.12 } }}
+            transition={{ duration: 0.18, ease: EASE }}
+            className="absolute inset-x-0 top-full z-40 mt-1.5 max-h-64 origin-top overflow-y-auto overscroll-contain rounded-xl border bg-white p-1 shadow-lg shadow-zinc-900/10"
+          >
+            {items.map((o, i) => {
+              const selected = !o.isNew && o.value === value;
+              return (
+                <li
+                  key={`${o.isNew ? "new:" : ""}${o.value}`}
+                  role="option"
+                  aria-selected={selected}
+                  onPointerDown={(e) => e.preventDefault()} // keep the input focused
+                  onPointerEnter={() => setActive(i)}
+                  onClick={() => choose(o.value)}
+                  className={cn(
+                    "flex min-h-11 cursor-pointer items-center gap-2.5 rounded-lg px-3 text-[15px] md:min-h-9 md:text-sm",
+                    i === active && "bg-accent text-accent-foreground",
+                    selected && "font-medium text-primary",
+                  )}
+                >
+                  {o.isNew ? <Plus className="size-4 shrink-0 text-muted-foreground" /> : <MapPin className="size-4 shrink-0 text-muted-foreground" />}
+                  <span className="min-w-0 flex-1 truncate">{o.isNew ? t("form.areaUse", { name: o.text }) : o.text}</span>
+                  {selected && <Check className="size-4 shrink-0" />}
+                </li>
+              );
+            })}
+          </motion.ul>
+        )}
+      </AnimatePresence>
     </div>
   );
 }
