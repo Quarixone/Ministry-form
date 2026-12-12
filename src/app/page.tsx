@@ -60,7 +60,7 @@ export default function Home() {
                 </p>
               </Reveal>
               <Reveal delay={0.18} className="mt-6 grid gap-2.5 sm:mt-7 sm:flex sm:flex-wrap">
-                <Button asChild className="h-12 rounded-xl px-6 text-[15px] hover:bg-zinc-800">
+                <Button asChild className="h-12 rounded-xl px-6 text-[15px] hover:bg-primary/90">
                   <a href="#register"><Plus /> <T k="hero.register" /></a>
                 </Button>
                 <Button asChild variant="outline" className="h-12 rounded-xl px-6 text-[15px]">
@@ -94,7 +94,7 @@ export default function Home() {
 function Info({ icon, label, value, dark }: { icon: React.ReactNode; label: React.ReactNode; value: React.ReactNode; dark?: boolean }) {
   return (
     <div className="flex items-center gap-3 rounded-xl border bg-white px-3.5 py-3 shadow-[0_1px_2px_rgba(0,0,0,.04)]">
-      <span className={`grid size-10 shrink-0 place-items-center rounded-xl ${dark ? "bg-zinc-900 text-white" : "bg-zinc-100 text-zinc-800"}`}>{icon}</span>
+      <span className={`grid size-10 shrink-0 place-items-center rounded-xl ${dark ? "bg-primary text-white" : "bg-zinc-100 text-zinc-800"}`}>{icon}</span>
       <span className="min-w-0">
         <small className="block text-xs text-muted-foreground">{label}</small>
         <b className="block text-sm leading-snug font-medium">{value}</b>

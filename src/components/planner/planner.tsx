@@ -117,7 +117,7 @@ export function Planner() {
               <div className="px-4 pt-5 pb-5 sm:px-6 sm:pb-6">
                 <div className="mb-4 h-2 overflow-hidden rounded-full bg-zinc-100">
                   <motion.div
-                    className="h-full origin-left rounded-full bg-zinc-900 rtl:origin-right"
+                    className="h-full origin-left rounded-full bg-primary rtl:origin-right"
                     initial={{ scaleX: 0 }}
                     animate={{ scaleX: ratio }}
                     transition={{ duration: 0.9, ease: EASE }}
@@ -130,7 +130,7 @@ export function Planner() {
                 )}
                 <div className="mt-4 flex flex-wrap justify-between gap-x-4 gap-y-2 border-t pt-4 text-xs text-muted-foreground">
                   <div className="flex gap-3.5">
-                    <span className="flex items-center gap-1.5"><i className="size-2.5 rounded-[3px] bg-zinc-900" />{t("cal.scheduled")}</span>
+                    <span className="flex items-center gap-1.5"><i className="size-2.5 rounded-[3px] bg-primary" />{t("cal.scheduled")}</span>
                     <span className="flex items-center gap-1.5"><i className="size-2.5 rounded-[3px] border border-zinc-300 bg-white" />{t("cal.available")}</span>
                   </div>
                   <span>{t("cal.tapHint")}</span>
@@ -234,9 +234,9 @@ function Calendar({
             aria-pressed={isSel}
             className={cn(
               "tabular relative aspect-square max-h-13 rounded-[9px] text-sm transition-colors duration-150 outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
-              isBusy ? "bg-zinc-900 text-white hover:bg-zinc-800" : "hover:bg-zinc-100",
+              isBusy ? "bg-primary text-white hover:bg-primary/90" : "hover:bg-zinc-100",
               !isBusy && key < today && "text-zinc-400",
-              isSel && (isBusy ? "shadow-[inset_0_0_0_2px_#fff,0_0_0_2px_#18181b]" : "shadow-[inset_0_0_0_2px_#18181b]"),
+              isSel && (isBusy ? "shadow-[inset_0_0_0_2px_#fff,0_0_0_2px_var(--primary)]" : "shadow-[inset_0_0_0_2px_var(--primary)]"),
               key === today && "after:absolute after:bottom-1.5 after:left-1/2 after:size-1 after:-translate-x-1/2 after:rounded-full after:bg-current",
             )}
           >
@@ -254,7 +254,7 @@ function MissionItem({ mission: r, open, onToggle }: { mission: MissionSummary; 
   return (
     <div id={`mission-${r.id}`}>
       <button type="button" onClick={onToggle} aria-pressed={open} className="flex w-full items-center gap-3 rounded-lg py-3 text-start outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
-        <span className={cn("grid size-11 shrink-0 content-center justify-items-center rounded-[10px] leading-tight transition-colors duration-300", open ? "bg-zinc-900 text-white" : "bg-zinc-100")}>
+        <span className={cn("grid size-11 shrink-0 content-center justify-items-center rounded-[10px] leading-tight transition-colors duration-300", open ? "bg-primary text-white" : "bg-zinc-100")}>
           <b className="text-base font-semibold">{d.getDate()}</b>
           <small className="text-[10px] tracking-wider uppercase opacity-70">{d.toLocaleDateString(locale, { weekday: "short" })}</small>
         </span>
@@ -418,19 +418,19 @@ function MissionForm({
                 key={value}
                 className={cn(
                   "relative flex cursor-pointer items-center gap-3 rounded-[10px] border px-3.5 py-3 transition-[border-color,box-shadow,background-color] duration-200 hover:bg-zinc-50 has-focus-visible:ring-3 has-focus-visible:ring-ring/50",
-                  work === value && "border-zinc-900 shadow-[0_0_0_1px_#18181b]",
+                  work === value && "border-primary shadow-[0_0_0_1px_var(--primary)]",
                 )}
               >
                 <input type="radio" name="work" value={value} checked={work === value} onChange={() => setWork(value)} className="sr-only" />
-                <span className={cn("grid size-9 shrink-0 place-items-center rounded-lg transition-colors duration-300", work === value ? "bg-zinc-900 text-white" : "bg-zinc-100")}>
+                <span className={cn("grid size-9 shrink-0 place-items-center rounded-lg transition-colors duration-300", work === value ? "bg-primary text-white" : "bg-zinc-100")}>
                   <Icon className="size-4" />
                 </span>
                 <span className="min-w-0">
                   <b className="block font-medium">{workLabel(value)}</b>
                   <small className="block text-xs leading-snug text-muted-foreground">{t(`work.${value}.sub`)}</small>
                 </span>
-                <span className={cn("ms-auto grid size-4 shrink-0 place-items-center rounded-full border transition-colors", work === value ? "border-zinc-900" : "border-zinc-400")}>
-                  <motion.span className="size-2 rounded-full bg-zinc-900" initial={false} animate={{ scale: work === value ? 1 : 0 }} transition={{ duration: 0.25, ease: EASE }} />
+                <span className={cn("ms-auto grid size-4 shrink-0 place-items-center rounded-full border transition-colors", work === value ? "border-primary" : "border-zinc-400")}>
+                  <motion.span className="size-2 rounded-full bg-primary" initial={false} animate={{ scale: work === value ? 1 : 0 }} transition={{ duration: 0.25, ease: EASE }} />
                 </span>
               </label>
             ))}
@@ -499,7 +499,7 @@ function MissionForm({
         </div>
 
         <div>
-          <Button type="submit" disabled={saving} className="h-11 w-full text-[15px] hover:bg-zinc-800">
+          <Button type="submit" disabled={saving} className="h-11 w-full text-[15px] hover:bg-primary/90">
             {saving ? <Loader2 className="animate-spin" /> : <Check />}
             {saving ? t("form.saving") : t("form.save")}
           </Button>
@@ -546,8 +546,8 @@ function DropZone({
       onDragLeave={() => setDrag(false)}
       onDrop={(e) => { e.preventDefault(); setDrag(false); onFiles([...e.dataTransfer.files]); }}
       className={cn(
-        "group relative flex cursor-pointer flex-col items-center justify-center gap-0.5 rounded-[10px] border-[1.5px] border-dashed border-zinc-300 px-4 py-5 text-center text-[12.5px] text-muted-foreground transition-[border-color,background-color,transform] duration-200 hover:border-zinc-900 hover:bg-zinc-50 has-focus-visible:ring-3 has-focus-visible:ring-ring/50",
-        drag && "scale-[1.01] border-zinc-900 bg-zinc-50",
+        "group relative flex cursor-pointer flex-col items-center justify-center gap-0.5 rounded-[10px] border-[1.5px] border-dashed border-zinc-300 px-4 py-5 text-center text-[12.5px] text-muted-foreground transition-[border-color,background-color,transform] duration-200 hover:border-primary hover:bg-zinc-50 has-focus-visible:ring-3 has-focus-visible:ring-ring/50",
+        drag && "scale-[1.01] border-primary bg-zinc-50",
       )}
     >
       <input

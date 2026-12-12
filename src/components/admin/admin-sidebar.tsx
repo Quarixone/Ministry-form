@@ -120,7 +120,7 @@ export function AdminSidebar({
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <SidebarMenuButton size="lg" tooltip={t("side.account")} className="data-[state=open]:bg-sidebar-accent">
-                  <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-zinc-900 text-xs font-semibold text-white">AD</span>
+                  <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-primary text-xs font-semibold text-white">AD</span>
                   <span className="grid min-w-0 flex-1 text-start leading-tight">
                     <b className="truncate text-sm font-medium">{t("side.admin")}</b>
                     <small className="truncate text-xs text-muted-foreground">{t("side.adminDept")}</small>
@@ -130,7 +130,7 @@ export function AdminSidebar({
               </DropdownMenuTrigger>
               <DropdownMenuContent side={isMobile ? "top" : rtl ? "left" : "right"} align="end" sideOffset={8} className="w-60 rounded-xl">
                 <DropdownMenuLabel className="flex items-center gap-2.5 py-2 font-normal">
-                  <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-zinc-900 text-xs font-semibold text-white">AD</span>
+                  <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-primary text-xs font-semibold text-white">AD</span>
                   <span className="grid leading-tight">
                     <b className="text-sm font-medium text-foreground">{t("side.admin")}</b>
                     <small className="text-xs text-muted-foreground">{t("side.session")}</small>

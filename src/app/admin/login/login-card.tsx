@@ -88,7 +88,7 @@ export function LoginCard() {
             </motion.p>
           )}
 
-          <Button type="submit" disabled={pending} className="group mt-1 h-11 rounded-xl text-[15px] hover:bg-zinc-800">
+          <Button type="submit" disabled={pending} className="group mt-1 h-11 rounded-xl text-[15px] hover:bg-primary/90">
             {pending ? <Loader2 className="animate-spin" /> : null}
             {pending ? t("login.submitting") : t("login.submit")}
             {!pending && <ArrowRight className="transition-transform duration-300 group-hover:translate-x-0.5 rtl:rotate-180 rtl:group-hover:-translate-x-0.5" />}

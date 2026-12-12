@@ -158,7 +158,7 @@ export function AdminDashboard({ defaultSidebarOpen = true }: { defaultSidebarOp
   };
 
   const kpis: { key: Tab; icon: React.ReactNode; tone: string }[] = [
-    { key: "all", icon: <ClipboardList />, tone: "bg-zinc-900 text-white" },
+    { key: "all", icon: <ClipboardList />, tone: "bg-primary text-white" },
     { key: "Pending", icon: <Clock />, tone: "bg-amber-100 text-amber-700" },
     { key: "Approved", icon: <CircleCheck />, tone: "bg-green-100 text-green-700" },
     { key: "Rejected", icon: <CircleX />, tone: "bg-red-100 text-red-700" },
@@ -213,7 +213,7 @@ export function AdminDashboard({ defaultSidebarOpen = true }: { defaultSidebarOp
               <Button variant="outline" className="h-10 rounded-xl px-4" onClick={exportCsv} disabled={!filtered.length}>
                 <Download /> {t("dash.export")}
               </Button>
-              <Button asChild className="h-10 rounded-xl px-4 hover:bg-zinc-800">
+              <Button asChild className="h-10 rounded-xl px-4 hover:bg-primary/90">
                 <Link href="/#register"><Plus /> {t("dash.new")}</Link>
               </Button>
             </div>
@@ -232,11 +232,11 @@ export function AdminDashboard({ defaultSidebarOpen = true }: { defaultSidebarOp
                 whileTap={{ scale: 0.97 }}
                 transition={{ ...SPRING, delay: reduce ? 0 : 0.05 + i * 0.06 }}
                 aria-pressed={tab === k.key}
-                className={cn(pop, "p-4 text-start outline-none focus-visible:ring-3 focus-visible:ring-ring/50 sm:p-5", tab === k.key && "border-zinc-900 ring-1 ring-zinc-900")}
+                className={cn(pop, "p-4 text-start outline-none focus-visible:ring-3 focus-visible:ring-ring/50 sm:p-5", tab === k.key && "border-primary ring-1 ring-primary")}
               >
                 <div className="flex items-start justify-between gap-2">
                   <span className={cn("grid size-10 place-items-center rounded-xl [&_svg]:size-5", k.tone)}>{k.icon}</span>
-                  {tab === k.key && <span className="rounded-full bg-zinc-900 px-2 py-0.5 text-[11px] font-medium text-white">{t("kpi.showing")}</span>}
+                  {tab === k.key && <span className="rounded-full bg-primary px-2 py-0.5 text-[11px] font-medium text-white">{t("kpi.showing")}</span>}
                 </div>
                 <div className="tabular mt-4 text-3xl font-semibold tracking-tight sm:text-4xl">
                   <CountUp value={counts[k.key]} />
@@ -252,13 +252,13 @@ export function AdminDashboard({ defaultSidebarOpen = true }: { defaultSidebarOp
             initial={reduce ? false : { opacity: 0, y: 14 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ ...SPRING, delay: reduce ? 0 : 0.3 }}
-            className="flex flex-wrap items-center gap-x-6 gap-y-3 rounded-2xl bg-zinc-900 px-5 py-4 text-white"
+            className="flex flex-wrap items-center gap-x-6 gap-y-3 rounded-2xl bg-primary px-5 py-4 text-white"
           >
             <span className="grid size-10 place-items-center rounded-xl bg-white/10"><CalendarDays className="size-5" /></span>
             <div>
-              <p className="text-sm text-zinc-400">{t("dash.monthDays")}</p>
+              <p className="text-sm text-white/75">{t("dash.monthDays")}</p>
               <p className="tabular text-lg font-semibold">
-                <CountUp value={monthDays} /> <span className="text-sm font-normal text-zinc-400">{t("dash.ofDays", { n: MONTHLY_TARGET })}</span>
+                <CountUp value={monthDays} /> <span className="text-sm font-normal text-white/75">{t("dash.ofDays", { n: MONTHLY_TARGET })}</span>
               </p>
             </div>
             <div className="flex min-w-48 flex-1 basis-full items-center gap-4 sm:basis-auto">
@@ -295,7 +295,7 @@ export function AdminDashboard({ defaultSidebarOpen = true }: { defaultSidebarOp
                   onClick={() => chooseTab(key)}
                   className={cn("relative flex h-8 min-w-0 items-center justify-center gap-1.5 rounded-lg px-1 text-[13px] font-medium transition-colors sm:px-3 sm:text-sm", tab === key ? "text-white" : "text-zinc-600 hover:text-foreground")}
                 >
-                  {tab === key && <motion.span layoutId="tab-pill" transition={SPRING} className="absolute inset-0 rounded-lg bg-zinc-900" />}
+                  {tab === key && <motion.span layoutId="tab-pill" transition={SPRING} className="absolute inset-0 rounded-lg bg-primary" />}
                   <span className="relative truncate">{t(key === "all" ? "tab.allShort" : `tab.${key}`)}</span>
                   <span className={cn("tabular relative rounded-md px-1.5 text-xs max-sm:hidden", tab === key ? "bg-white/15" : "bg-zinc-100")}>{counts[key]}</span>
                 </button>
@@ -365,7 +365,7 @@ function MissionCard({
       aria-label={t("dash.open", { ref: m.ref, area: area(m.area) })}
     >
       <div className="flex items-start gap-3">
-        <span className="grid size-12 shrink-0 content-center justify-items-center rounded-xl bg-zinc-100 leading-tight transition-colors duration-300 group-hover:bg-zinc-900 group-hover:text-white">
+        <span className="grid size-12 shrink-0 content-center justify-items-center rounded-xl bg-zinc-100 leading-tight transition-colors duration-300 group-hover:bg-primary group-hover:text-white">
           <b className="text-lg font-semibold">{d.getDate()}</b>
           <small className="text-[10px] tracking-wider uppercase opacity-70">{d.toLocaleDateString(locale, { month: "short" })}</small>
         </span>
@@ -388,7 +388,7 @@ function MissionCard({
       {m.status === "Pending" && (
         <div className="mt-3 grid grid-cols-2 gap-2" onClick={(e) => e.stopPropagation()}>
           <Button variant="outline" className="h-9 rounded-xl" onClick={() => onStatus("Rejected")}><X /> {t("dash.reject")}</Button>
-          <Button className="h-9 rounded-xl hover:bg-zinc-800" onClick={() => onStatus("Approved")}><Check /> {t("dash.approve")}</Button>
+          <Button className="h-9 rounded-xl hover:bg-primary/90" onClick={() => onStatus("Approved")}><Check /> {t("dash.approve")}</Button>
         </div>
       )}
     </motion.article>
@@ -486,7 +486,7 @@ function MissionDetail({ mission: m, onStatus, onClose }: { mission: Mission; on
         </AlertDialog>
         <div className="flex-1" />
         <Button variant="outline" className="h-10 rounded-xl px-4" disabled={m.status === "Rejected"} onClick={() => onStatus("Rejected")}><X /> {t("dash.reject")}</Button>
-        <Button className="h-10 rounded-xl px-4 hover:bg-zinc-800" disabled={m.status === "Approved"} onClick={() => onStatus("Approved")}><Check /> {t("dash.approve")}</Button>
+        <Button className="h-10 rounded-xl px-4 hover:bg-primary/90" disabled={m.status === "Approved"} onClick={() => onStatus("Approved")}><Check /> {t("dash.approve")}</Button>
       </div>
     </>
   );
