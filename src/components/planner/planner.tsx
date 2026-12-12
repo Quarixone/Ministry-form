@@ -5,13 +5,13 @@ import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useLenis } from "lenis/react";
 import { toast } from "sonner";
 import {
-  CalendarCheck2, CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight, Plus, FileText, Hourglass,
+  CalendarCheck2, CalendarDays, Check, ChevronDown, CircleCheck, Clock3, Grip, ChevronLeft, ChevronRight, Plus, FileText, Hourglass,
   ImageIcon, Loader2, Lock, LocateFixed, MapPin, Target, User, X, Zap, Building2,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { AREA_AR, useT } from "@/lib/i18n";
 import {
-  AREAS, MONTHLY_TARGET, type MissionSummary, type WorkType, fileSize, fmtDate, isImage, missionsApi, monthName, nearestArea, pad,
+  AREAS, MONTHLY_TARGET, type MissionStatus, type MissionSummary, type WorkType, fileSize, fmtDate, isImage, missionsApi, monthName, nearestArea, pad,
   shiftMonth, useMissions, useObjectUrl, useToday,
 } from "@/lib/missions";
 import { CountUp, EASE, Reveal } from "@/components/motion";
@@ -27,7 +27,7 @@ const field =
 
 export function Planner() {
   const today = useToday();
-  const { t, locale } = useT();
+  const { t, locale, status } = useT();
   const { missions } = useMissions();
   const [month, setMonth] = useState<string | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
@@ -45,7 +45,6 @@ export function Planner() {
     [missions, current],
   );
   const busy = useMemo(() => new Set(rows.map((r) => r.day)), [rows]);
-  const ratio = Math.min(1, busy.size / MONTHLY_TARGET);
 
   const goMonth = (ym: string) => {
     if (!current || ym === current) return;
@@ -64,18 +63,33 @@ export function Planner() {
     const r = rows.find((m) => m.day === key);
     if (r) {
       setOpenId(r.id);
-      setTimeout(() => scrollTo(document.getElementById(`mission-${r.id}`), true), 60);
+      setTimeout(() => document.getElementById(`mission-${r.id}`)?.scrollIntoView({ block: "nearest", behavior: "smooth" }), 60);
       return;
     }
     setFlashDate((n) => n + 1);
-    if (window.matchMedia("(max-width: 1023px)").matches) scrollTo(document.getElementById("register"));
+    scrollTo(document.getElementById("register"));
   };
 
   const onSaved = (id: string, savedDay: string) => {
     goMonth(savedDay.slice(0, 7));
     setOpenId(id);
-    setTimeout(() => scrollTo(document.getElementById(`mission-${id}`), true), 450);
+    setTimeout(() => {
+      scrollTo(document.getElementById("missions"));
+      document.getElementById(`mission-${id}`)?.scrollIntoView({ block: "nearest" });
+    }, 450);
   };
+
+  const done = rows.filter((r) => r.status === "Approved").length;
+  const dayStatus = useMemo(() => {
+    // One colour per day: any rejected → red, else any pending → amber, else green.
+    const m = new Map<string, MissionStatus>();
+    for (const r of rows) {
+      const cur = m.get(r.day);
+      if (cur === "Rejected" || (cur === "Pending" && r.status === "Approved")) continue;
+      m.set(r.day, r.status);
+    }
+    return m;
+  }, [rows]);
 
   return (
     <>
@@ -91,94 +105,97 @@ export function Planner() {
         </Stat>
       </div>
 
-      <div className="mt-4 mb-14 grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
-        <div className="grid min-w-0 gap-4">
-          <Reveal as="section" id="calendar">
-            <Card className="gap-0 rounded-2xl py-0 shadow-xs ring-zinc-200">
-              <div className="flex flex-col gap-3 px-4 pt-4 sm:flex-row sm:items-start sm:justify-between sm:px-6 sm:pt-5">
-                <div>
-                  <h2 className="text-base font-semibold tracking-tight">{t("cal.title")}</h2>
-                  <p className="mt-1 text-[13px] text-muted-foreground">
-                    <span className="tabular">{Math.round(ratio * 100)}%</span> {t("cal.ofTarget")}
-                  </p>
-                </div>
-                <div className="flex items-center justify-between gap-1 rounded-xl border bg-zinc-50 p-1 sm:border-0 sm:bg-transparent sm:p-0">
-                  <Button variant="outline" size="icon" aria-label={t("cal.prev")} onClick={() => current && goMonth(shiftMonth(current, -1))}>
-                    <ChevronLeft className="rtl:rotate-180" />
-                  </Button>
-                  <b className="tabular min-w-32 text-center font-medium" aria-live="polite">
-                    {current ? monthName(current, false, locale) : " "}
-                  </b>
-                  <Button variant="outline" size="icon" aria-label={t("cal.next")} onClick={() => current && goMonth(shiftMonth(current, 1))}>
-                    <ChevronRight className="rtl:rotate-180" />
-                  </Button>
-                </div>
+      <div className="mt-4 grid items-stretch gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+        <Reveal as="section" id="calendar">
+          <Card className="gap-0 rounded-2xl py-0 shadow-xs ring-zinc-200">
+            <div className="flex items-center justify-between gap-3 px-4 pt-4 sm:px-6 sm:pt-5">
+              <h2 className="tabular text-lg font-semibold tracking-tight sm:text-xl" aria-live="polite">
+                {current ? monthName(current, false, locale) : "\u00a0"}
+              </h2>
+              <div className="flex items-center gap-1.5">
+                <Button
+                  variant="outline"
+                  className="h-9 rounded-xl px-3.5 text-[13px] font-semibold"
+                  onClick={() => {
+                    if (!today) return;
+                    goMonth(today.slice(0, 7));
+                    setSelected(today);
+                  }}
+                >
+                  {t("cal.today")}
+                </Button>
+                <Button variant="outline" size="icon" className="size-9 rounded-xl" aria-label={t("cal.prev")} onClick={() => current && goMonth(shiftMonth(current, -1))}>
+                  <ChevronLeft className="rtl:rotate-180" />
+                </Button>
+                <Button variant="outline" size="icon" className="size-9 rounded-xl" aria-label={t("cal.next")} onClick={() => current && goMonth(shiftMonth(current, 1))}>
+                  <ChevronRight className="rtl:rotate-180" />
+                </Button>
               </div>
-              <div className="px-4 pt-5 pb-5 sm:px-6 sm:pb-6">
-                <div className="mb-4 h-2 overflow-hidden rounded-full bg-zinc-100">
-                  <motion.div
-                    className="h-full origin-left rounded-full bg-primary rtl:origin-right"
-                    initial={{ scaleX: 0 }}
-                    animate={{ scaleX: ratio }}
-                    transition={{ duration: 0.9, ease: EASE }}
-                  />
+            </div>
+            <div className="px-3 pt-4 pb-4 sm:px-6 sm:pt-5 sm:pb-6">
+              {current && today ? (
+                <Calendar key={current} month={current} dir={dir} today={today} selected={day} status={dayStatus} onPick={pickDay} />
+              ) : (
+                <div className="aspect-[7/5] animate-pulse rounded-xl bg-zinc-100" />
+              )}
+              <div className="mt-4 flex flex-wrap justify-between gap-x-4 gap-y-2 border-t pt-4 text-xs text-muted-foreground">
+                <div className="flex flex-wrap gap-x-3.5 gap-y-1.5">
+                  <span className="flex items-center gap-1.5"><i className="size-2.5 rounded-[3px] bg-green-500" />{status("Approved")}</span>
+                  <span className="flex items-center gap-1.5"><i className="size-2.5 rounded-[3px] bg-amber-400" />{status("Pending")}</span>
+                  <span className="flex items-center gap-1.5"><i className="size-2.5 rounded-[3px] bg-red-500" />{status("Rejected")}</span>
+                  <span className="flex items-center gap-1.5"><i className="size-2.5 rounded-[3px] border border-zinc-200 bg-zinc-50" />{t("cal.available")}</span>
                 </div>
-                {current && today ? (
-                  <Calendar key={current} month={current} dir={dir} today={today} selected={day} busy={busy} onPick={pickDay} />
-                ) : (
-                  <div className="aspect-[7/6] animate-pulse rounded-xl bg-zinc-100" />
-                )}
-                <div className="mt-4 flex flex-wrap justify-between gap-x-4 gap-y-2 border-t pt-4 text-xs text-muted-foreground">
-                  <div className="flex gap-3.5">
-                    <span className="flex items-center gap-1.5"><i className="size-2.5 rounded-[3px] bg-primary" />{t("cal.scheduled")}</span>
-                    <span className="flex items-center gap-1.5"><i className="size-2.5 rounded-[3px] border border-zinc-300 bg-white" />{t("cal.available")}</span>
-                  </div>
-                  <span>{t("cal.tapHint")}</span>
-                </div>
+                <span>{t("cal.tapHint")}</span>
               </div>
-            </Card>
-          </Reveal>
+            </div>
+          </Card>
+        </Reveal>
 
-          <Reveal as="section" id="missions">
-            <Card className="gap-0 rounded-2xl py-0 shadow-xs ring-zinc-200">
-              <div className="px-4 pt-4 sm:px-6 sm:pt-5">
-                <h2 className="text-base font-semibold tracking-tight">{t("list.title")}</h2>
-                <p className="mt-1 text-[13px] text-muted-foreground">
-                  {current ? t(rows.length === 1 ? "list.count1" : "list.countN", { n: rows.length, month: monthName(current, false, locale) }) : t("list.loading")}
-                </p>
+        <Reveal as="section" id="missions" delay={0.08} className="relative min-h-80">
+          <Card className="flex h-full max-h-[32rem] flex-col gap-0 rounded-2xl py-0 shadow-xs ring-zinc-200 lg:absolute lg:inset-0 lg:max-h-none">
+            <div className="px-4 pt-4 sm:px-6 sm:pt-5">
+              <div className="flex items-center justify-between gap-3">
+                <h2 className="text-lg font-semibold tracking-tight sm:text-xl">{t("list.title")}</h2>
+                <span className="tabular shrink-0 text-[13px] font-semibold">{t("list.done", { done, total: rows.length })}</span>
               </div>
-              <div className="px-4 pt-2 pb-3 sm:px-6">
-                {missions && rows.length === 0 ? (
-                  <div className="grid justify-items-center gap-1 py-8 text-center text-[13px] text-muted-foreground">
-                    <CalendarDays className="mb-1.5 size-5 text-foreground" />
-                    <b className="text-sm font-medium text-foreground">{t("list.emptyTitle")}</b>
-                    {t("list.emptyText")}
-                  </div>
-                ) : (
-                  <div className="divide-y">
-                    {rows.map((r) => (
-                      <MissionItem key={r.id} mission={r} open={openId === r.id} onToggle={() => setOpenId(openId === r.id ? null : r.id)} />
-                    ))}
-                  </div>
-                )}
+              <div className="mt-3 h-2 overflow-hidden rounded-full bg-zinc-100">
+                <div
+                  className="h-full origin-left rounded-full bg-green-600 transition-transform duration-700 ease-[cubic-bezier(.22,1,.36,1)] rtl:origin-right"
+                  style={{ transform: `scaleX(${rows.length ? done / rows.length : 0})` }}
+                />
               </div>
-            </Card>
-          </Reveal>
-        </div>
-
-        <Reveal as="section" id="register" delay={0.1}>
-          <MissionForm
-            day={day}
-            setDay={(d) => {
-              setSelected(d);
-              if (d) goMonth(d.slice(0, 7));
-            }}
-            flash={flashDate}
-            knownAreas={missions?.map((m) => m.area) ?? []}
-            onSaved={onSaved}
-          />
+            </div>
+            <div data-lenis-prevent className="mt-2 min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-3 sm:px-6">
+              {missions && rows.length === 0 ? (
+                <div className="grid justify-items-center gap-1 py-10 text-center text-[13px] text-muted-foreground">
+                  <CalendarDays className="mb-1.5 size-5 text-foreground" />
+                  <b className="text-sm font-medium text-foreground">{t("list.emptyTitle")}</b>
+                  {t("list.emptyText")}
+                </div>
+              ) : (
+                <div className="divide-y">
+                  {rows.map((r) => (
+                    <MissionItem key={r.id} mission={r} open={openId === r.id} onToggle={() => { setOpenId(r.id); setSelected(r.day); }} />
+                  ))}
+                </div>
+              )}
+            </div>
+          </Card>
         </Reveal>
       </div>
+
+      <Reveal as="section" id="register" delay={0.1} className="mt-4 mb-14">
+        <MissionForm
+          day={day}
+          setDay={(d) => {
+            setSelected(d);
+            if (d) goMonth(d.slice(0, 7));
+          }}
+          flash={flashDate}
+          knownAreas={missions?.map((m) => m.area) ?? []}
+          onSaved={onSaved}
+        />
+      </Reveal>
     </>
   );
 }
@@ -199,68 +216,99 @@ function Stat({ label, icon, delay, children }: { label: string; icon: React.Rea
   );
 }
 
+const TILE: Record<MissionStatus, string> = {
+  Approved: "bg-green-50 text-green-700 hover:bg-green-100",
+  Pending: "bg-amber-50 text-amber-700 hover:bg-amber-100",
+  Rejected: "bg-red-50 text-red-600 hover:bg-red-100",
+};
+const MARK: Record<MissionStatus, React.ReactNode> = {
+  Approved: <CircleCheck className="size-4 fill-green-600 text-white sm:size-[18px]" />,
+  Pending: <Clock3 className="size-4 text-amber-500 sm:size-[18px]" />,
+  Rejected: <Grip className="size-4 text-red-500 sm:size-[18px]" />,
+};
+
 function Calendar({
-  month, dir, today, selected, busy, onPick,
-}: { month: string; dir: number; today: string; selected: string; busy: Set<string>; onPick: (d: string) => void }) {
+  month, dir, today, selected, status, onPick,
+}: { month: string; dir: number; today: string; selected: string; status: Map<string, MissionStatus>; onPick: (d: string) => void }) {
   const reduce = useReducedMotion();
-  const { t, locale, rtl } = useT();
+  const { t, locale, rtl, status: statusLabel } = useT();
   const [y, m] = month.split("-").map(Number);
-  // Weekday names Sun…Sat in the current language (1 Jan 2023 was a Sunday).
-  const weekdays = Array.from({ length: 7 }, (_, i) => new Date(2023, 0, 1 + i).toLocaleDateString(locale, { weekday: "short" }));
   const lead = new Date(y, m - 1, 1).getDay();
   const days = new Date(y, m, 0).getDate();
+  const prevDays = new Date(y, m - 1, 0).getDate();
+  const trail = (7 - ((lead + days) % 7)) % 7;
+  // Weekday names Sun…Sat in the current language (1 Jan 2023 was a Sunday).
+  const weekdays = Array.from({ length: 7 }, (_, i) => new Date(2023, 0, 1 + i).toLocaleDateString(locale, { weekday: "short" }));
+  const outside = "grid h-12 place-items-center rounded-xl text-sm text-zinc-300 sm:h-16 sm:text-[15px]";
   return (
     <motion.div
-      className="grid grid-cols-7 gap-1"
+      className="grid grid-cols-7 gap-1 sm:gap-2"
       initial={reduce || !dir ? false : { opacity: 0, x: dir * 24 * (rtl ? -1 : 1) }}
       animate={{ opacity: 1, x: 0 }}
       transition={{ duration: 0.45, ease: EASE }}
     >
       {weekdays.map((d) => (
-        <span key={d} className="pb-2 text-center text-xs font-medium text-muted-foreground">{d}</span>
+        <span key={d} className="pb-1.5 text-center text-xs font-medium text-muted-foreground sm:pb-2">{d}</span>
       ))}
-      {Array.from({ length: lead }, (_, i) => <span key={`e${i}`} />)}
+      {Array.from({ length: lead }, (_, i) => <span key={`p${i}`} aria-hidden className={outside}>{prevDays - lead + i + 1}</span>)}
       {Array.from({ length: days }, (_, i) => {
         const key = `${month}-${pad(i + 1)}`;
-        const isBusy = busy.has(key);
+        const st = status.get(key);
         const isSel = key === selected;
+        const isToday = key === today;
         return (
           <motion.button
             key={key}
             type="button"
-            whileTap={{ scale: 0.9 }}
+            whileTap={{ scale: 0.92 }}
             onClick={() => onPick(key)}
-            aria-label={`${fmtDate(key, { weekday: "long", day: "numeric", month: "long" }, locale)}${isBusy ? t("cal.scheduledAria") : ""}`}
+            aria-label={`${fmtDate(key, { weekday: "long", day: "numeric", month: "long" }, locale)}${st ? ` · ${statusLabel(st)}` : ""}`}
             aria-pressed={isSel}
             className={cn(
-              "tabular relative aspect-square max-h-13 rounded-[9px] text-sm transition-colors duration-150 outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
-              isBusy ? "bg-primary text-white hover:bg-primary/90" : "hover:bg-zinc-100",
-              !isBusy && key < today && "text-zinc-400",
-              isSel && (isBusy ? "shadow-[inset_0_0_0_2px_#fff,0_0_0_2px_var(--primary)]" : "shadow-[inset_0_0_0_2px_var(--primary)]"),
-              key === today && "after:absolute after:bottom-1.5 after:left-1/2 after:size-1 after:-translate-x-1/2 after:rounded-full after:bg-current",
+              "tabular relative flex h-12 flex-col items-center justify-center gap-0.5 rounded-xl text-sm font-semibold transition-colors duration-150 outline-none focus-visible:ring-3 focus-visible:ring-ring/50 sm:h-16 sm:gap-1 sm:text-[15px]",
+              st ? TILE[st] : "bg-zinc-50 text-zinc-800 hover:bg-zinc-100",
+              isToday && !st && "text-primary",
+              isSel && "shadow-[inset_0_0_0_2px_var(--primary)]",
+              isSel && !st && "bg-white text-primary",
             )}
           >
             {i + 1}
+            {st && MARK[st]}
+            {isToday && !st && <span className="absolute bottom-1.5 size-1 rounded-full bg-primary sm:bottom-2" />}
           </motion.button>
         );
       })}
+      {Array.from({ length: trail }, (_, i) => <span key={`n${i}`} aria-hidden className={outside}>{i + 1}</span>)}
+      <span className="sr-only">{t("cal.tapHint")}</span>
     </motion.div>
   );
 }
 
+const DAYBOX: Record<MissionStatus, string> = {
+  Approved: "bg-green-50 text-green-700",
+  Pending: "bg-amber-50 text-amber-700",
+  Rejected: "bg-red-50 text-red-600",
+};
+
 function MissionItem({ mission: r, open, onToggle }: { mission: MissionSummary; open: boolean; onToggle: () => void }) {
-  const d = new Date(`${r.day}T00:00`);
-  const { locale, work, area } = useT();
+  const { work, area } = useT();
   return (
     <div id={`mission-${r.id}`}>
-      <button type="button" onClick={onToggle} aria-pressed={open} className="flex w-full items-center gap-3 rounded-lg py-3 text-start outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
-        <span className={cn("grid size-11 shrink-0 content-center justify-items-center rounded-[10px] leading-tight transition-colors duration-300", open ? "bg-primary text-white" : "bg-zinc-100")}>
-          <b className="text-base font-semibold">{d.getDate()}</b>
-          <small className="text-[10px] tracking-wider uppercase opacity-70">{d.toLocaleDateString(locale, { weekday: "short" })}</small>
+      <button
+        type="button"
+        onClick={onToggle}
+        aria-pressed={open}
+        className={cn(
+          "-mx-2 flex w-[calc(100%+1rem)] items-center gap-3 rounded-xl px-2 py-3 text-start transition-colors outline-none hover:bg-zinc-50 focus-visible:ring-3 focus-visible:ring-ring/50",
+          open && "bg-accent hover:bg-accent",
+        )}
+      >
+        <span className={cn("tabular grid size-11 shrink-0 place-items-center rounded-xl text-[15px] font-semibold", DAYBOX[r.status])}>
+          {r.day.slice(8)}
         </span>
         <span className="grid min-w-0 flex-1">
-          <b className="truncate font-medium">{area(r.area)}</b>
-          <small className="truncate text-xs text-muted-foreground">{work(r.work)} · <bdi className="font-mono">{r.ref}</bdi></small>
+          <b className="truncate font-semibold">{area(r.area)}</b>
+          <small className="truncate text-[13px] text-muted-foreground">{work(r.work)}</small>
         </span>
         <StatusBadge status={r.status} />
       </button>
