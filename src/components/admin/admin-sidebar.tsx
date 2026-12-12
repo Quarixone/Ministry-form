@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import { logout } from "@/app/admin/actions";
 import type { MissionStatus } from "@/lib/missions";
+import { type Key, useT } from "@/lib/i18n";
 import {
   Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupContent, SidebarGroupLabel, SidebarHeader,
   SidebarMenu, SidebarMenuBadge, SidebarMenuButton, SidebarMenuItem, SidebarRail, useSidebar,
@@ -20,11 +21,11 @@ import {
 
 export type Tab = "all" | MissionStatus;
 
-const MISSION_NAV: { tab: Tab; label: string; icon: React.ComponentType }[] = [
-  { tab: "all", label: "All missions", icon: ClipboardList },
-  { tab: "Pending", label: "Pending review", icon: Clock },
-  { tab: "Approved", label: "Approved", icon: CircleCheck },
-  { tab: "Rejected", label: "Rejected", icon: CircleX },
+const MISSION_NAV: { tab: Tab; label: Key; icon: React.ComponentType }[] = [
+  { tab: "all", label: "tab.all", icon: ClipboardList },
+  { tab: "Pending", label: "tab.Pending", icon: Clock },
+  { tab: "Approved", label: "tab.Approved", icon: CircleCheck },
+  { tab: "Rejected", label: "tab.Rejected", icon: CircleX },
 ];
 
 export function AdminSidebar({
@@ -32,6 +33,7 @@ export function AdminSidebar({
 }: { tab: Tab; counts: Record<Tab, number>; onTab: (t: Tab) => void; onOverview: () => void }) {
   const { isMobile, openMobile, setOpenMobile } = useSidebar();
   const lenis = useLenis();
+  const { t, rtl } = useT();
   // Freeze page scrolling behind the mobile drawer.
   useEffect(() => {
     if (!lenis || !isMobile) return;
@@ -45,17 +47,17 @@ export function AdminSidebar({
   };
 
   return (
-    <Sidebar collapsible="icon" variant="inset">
+    <Sidebar collapsible="icon" variant="inset" side={rtl ? "right" : "left"}>
       <SidebarHeader>
         <SidebarMenu>
           <SidebarMenuItem>
-            <SidebarMenuButton size="lg" onClick={go(onOverview)} tooltip="Mission planner" className="data-[state=open]:bg-sidebar-accent">
+            <SidebarMenuButton size="lg" onClick={go(onOverview)} tooltip={t("side.planner")} className="data-[state=open]:bg-sidebar-accent">
               <span className="grid size-8 shrink-0 place-items-center rounded-lg border bg-white">
-                <Image src="/emblem.png" alt="State of Kuwait emblem" width={176} height={168} className="h-auto w-6" />
+                <Image src="/emblem.png" alt={t("brand.emblem")} width={176} height={168} className="h-auto w-6" />
               </span>
-              <span className="grid min-w-0 flex-1 text-left leading-tight">
-                <b className="truncate text-sm font-semibold">Mission Planner</b>
-                <small className="truncate text-xs text-muted-foreground">Ministry of Electricity &amp; Water</small>
+              <span className="grid min-w-0 flex-1 text-start leading-tight">
+                <b className="truncate text-sm font-semibold">{t("side.planner")}</b>
+                <small className="truncate text-xs text-muted-foreground">{t("brand.short")}</small>
               </span>
             </SidebarMenuButton>
           </SidebarMenuItem>
@@ -64,13 +66,13 @@ export function AdminSidebar({
 
       <SidebarContent>
         <SidebarGroup>
-          <SidebarGroupLabel>Overview</SidebarGroupLabel>
+          <SidebarGroupLabel>{t("side.overview")}</SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu>
               <SidebarMenuItem>
-                <SidebarMenuButton tooltip="Dashboard" onClick={go(onOverview)}>
+                <SidebarMenuButton tooltip={t("side.dashboard")} onClick={go(onOverview)}>
                   <LayoutDashboard />
-                  <span>Dashboard</span>
+                  <span>{t("side.dashboard")}</span>
                 </SidebarMenuButton>
               </SidebarMenuItem>
             </SidebarMenu>
@@ -78,16 +80,16 @@ export function AdminSidebar({
         </SidebarGroup>
 
         <SidebarGroup>
-          <SidebarGroupLabel>Missions</SidebarGroupLabel>
+          <SidebarGroupLabel>{t("side.missions")}</SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu>
-              {MISSION_NAV.map(({ tab: t, label, icon: Icon }) => (
-                <SidebarMenuItem key={t}>
-                  <SidebarMenuButton tooltip={label} isActive={tab === t} onClick={go(() => onTab(t))}>
+              {MISSION_NAV.map(({ tab: k, label, icon: Icon }) => (
+                <SidebarMenuItem key={k}>
+                  <SidebarMenuButton tooltip={t(label)} isActive={tab === k} onClick={go(() => onTab(k))}>
                     <Icon />
-                    <span>{label}</span>
+                    <span>{t(label)}</span>
                   </SidebarMenuButton>
-                  <SidebarMenuBadge>{counts[t]}</SidebarMenuBadge>
+                  <SidebarMenuBadge>{counts[k]}</SidebarMenuBadge>
                 </SidebarMenuItem>
               ))}
             </SidebarMenu>
@@ -95,14 +97,14 @@ export function AdminSidebar({
         </SidebarGroup>
 
         <SidebarGroup>
-          <SidebarGroupLabel>Public</SidebarGroupLabel>
+          <SidebarGroupLabel>{t("side.public")}</SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu>
               <SidebarMenuItem>
-                <SidebarMenuButton asChild tooltip="Mission form">
+                <SidebarMenuButton asChild tooltip={t("side.form")}>
                   <Link href="/">
-                    <ArrowUpRight />
-                    <span>Mission form</span>
+                    <ArrowUpRight className="rtl:-scale-x-100" />
+                    <span>{t("side.form")}</span>
                   </Link>
                 </SidebarMenuButton>
               </SidebarMenuItem>
@@ -117,35 +119,35 @@ export function AdminSidebar({
           <SidebarMenuItem>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <SidebarMenuButton size="lg" tooltip="Account" className="data-[state=open]:bg-sidebar-accent">
+                <SidebarMenuButton size="lg" tooltip={t("side.account")} className="data-[state=open]:bg-sidebar-accent">
                   <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-zinc-900 text-xs font-semibold text-white">AD</span>
-                  <span className="grid min-w-0 flex-1 text-left leading-tight">
-                    <b className="truncate text-sm font-medium">Administrator</b>
-                    <small className="truncate text-xs text-muted-foreground">Contracts &amp; Maintenance</small>
+                  <span className="grid min-w-0 flex-1 text-start leading-tight">
+                    <b className="truncate text-sm font-medium">{t("side.admin")}</b>
+                    <small className="truncate text-xs text-muted-foreground">{t("side.adminDept")}</small>
                   </span>
-                  <ChevronsUpDown className="ml-auto" />
+                  <ChevronsUpDown className="ms-auto" />
                 </SidebarMenuButton>
               </DropdownMenuTrigger>
-              <DropdownMenuContent side={isMobile ? "top" : "right"} align="end" sideOffset={8} className="w-60 rounded-xl">
+              <DropdownMenuContent side={isMobile ? "top" : rtl ? "left" : "right"} align="end" sideOffset={8} className="w-60 rounded-xl">
                 <DropdownMenuLabel className="flex items-center gap-2.5 py-2 font-normal">
                   <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-zinc-900 text-xs font-semibold text-white">AD</span>
                   <span className="grid leading-tight">
-                    <b className="text-sm font-medium text-foreground">Administrator</b>
-                    <small className="text-xs text-muted-foreground">Signed in · 8 h session</small>
+                    <b className="text-sm font-medium text-foreground">{t("side.admin")}</b>
+                    <small className="text-xs text-muted-foreground">{t("side.session")}</small>
                   </span>
                 </DropdownMenuLabel>
                 <DropdownMenuSeparator />
                 <DropdownMenuGroup>
                   <DropdownMenuItem asChild>
-                    <Link href="/"><ArrowUpRight /> Open mission form</Link>
+                    <Link href="/"><ArrowUpRight className="rtl:-scale-x-100" /> {t("side.openForm")}</Link>
                   </DropdownMenuItem>
                   <DropdownMenuItem disabled>
-                    <ShieldCheck /> Session secured
+                    <ShieldCheck /> {t("side.secured")}
                   </DropdownMenuItem>
                 </DropdownMenuGroup>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem variant="destructive" onSelect={() => logoutForm.current?.requestSubmit()}>
-                  <LogOut /> Sign out
+                  <LogOut className="rtl:-scale-x-100" /> {t("side.signOut")}
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>

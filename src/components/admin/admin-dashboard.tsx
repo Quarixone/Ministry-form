@@ -11,6 +11,8 @@ import {
   Inbox, MapPin, Paperclip, Plus, Search, Trash2, User, X, Zap,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { type Key, useT } from "@/lib/i18n";
+import { LangSwitch } from "@/components/lang-switch";
 import {
   MONTHLY_TARGET, type Mission, type MissionFile, type MissionStatus, fileSize, fileUrl, fmtDate, isImage, missionsApi,
   useMissions, useToday,
@@ -43,6 +45,7 @@ export function AdminDashboard({ defaultSidebarOpen = true }: { defaultSidebarOp
   const router = useRouter();
   const lenis = useLenis();
   const reduce = useReducedMotion();
+  const { t, locale, rtl, server, area, work } = useT();
   const [tab, setTab] = useState<Tab>("all");
   const [q, setQ] = useState("");
   const [limit, setLimit] = useState(PAGE);
@@ -61,8 +64,8 @@ export function AdminDashboard({ defaultSidebarOpen = true }: { defaultSidebarOp
   }, [admin, router]);
 
   useEffect(() => {
-    if (error) toast.error("Could not load missions", { id: "load-error", description: error });
-  }, [error]);
+    if (error) toast.error(t("toast.loadFailed"), { id: "load-error", description: server(error) });
+  }, [error, t, server]);
 
   // Announce missions that arrive while the dashboard is open.
   useEffect(() => {
@@ -70,12 +73,14 @@ export function AdminDashboard({ defaultSidebarOpen = true }: { defaultSidebarOp
     if (known.current) {
       const added = missions.filter((m) => !known.current!.has(m.id));
       if (added.length)
-        toast.info(added.length > 1 ? `${added.length} new missions received` : "New mission received", {
-          description: added.map((m) => `${m.ref} · ${m.area}`).join(", "),
-          action: added.length === 1 ? { label: "View", onClick: () => setActiveId(added[0].id) } : undefined,
+        toast.info(added.length > 1 ? t("toast.newMany", { n: added.length }) : t("toast.newOne"), {
+          description: added.map((m) => `${m.ref} · ${area(m.area)}`).join(rtl ? "، " : ", "),
+          action: added.length === 1 ? { label: t("toast.view"), onClick: () => setActiveId(added[0].id) } : undefined,
         });
     }
     known.current = new Set(missions.map((m) => m.id));
+    // Only new arrivals should announce; a language switch must not re-run this.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [missions]);
 
   useEffect(() => {
@@ -108,9 +113,9 @@ export function AdminDashboard({ defaultSidebarOpen = true }: { defaultSidebarOp
     return all.filter(
       (m) =>
         (tab === "all" || m.status === tab) &&
-        (!needle || [m.ref, m.area, m.engineer, m.reason, m.place, m.work].some((v) => v.toLowerCase().includes(needle))),
+        (!needle || [m.ref, m.area, area(m.area), m.engineer, m.reason, m.place, m.work, work(m.work)].some((v) => v.toLowerCase().includes(needle))),
     );
-  }, [all, q, tab]);
+  }, [all, q, tab, area, work]);
   const shown = filtered.slice(0, limit);
 
   const chooseTab = (t: Tab) => {
@@ -126,40 +131,40 @@ export function AdminDashboard({ defaultSidebarOpen = true }: { defaultSidebarOp
   const setStatus = async (m: Mission, status: MissionStatus) => {
     try {
       await missionsApi.setStatus(m.id, status);
-      toast.success(`Mission ${status.toLowerCase()}`, { description: `${m.ref} · ${m.area}` });
+      toast.success(t(`toast.status${status}`), { description: `${m.ref} · ${area(m.area)}` });
     } catch (e) {
-      toast.error("Could not update the mission", { description: e instanceof Error ? e.message : undefined });
+      toast.error(t("toast.updateFailed"), { description: e instanceof Error ? server(e.message) : undefined });
     }
   };
 
   const exportCsv = () => {
-    const cols: [string, (m: Mission) => string | number][] = [
-      ["Reference", (m) => m.ref], ["Visit date", (m) => m.day], ["Work type", (m) => m.work], ["Area", (m) => m.area],
-      ["Engineer", (m) => m.engineer], ["Location", (m) => m.place], ["GPS", (m) => m.coords ?? ""], ["Reason", (m) => m.reason], ["Status", (m) => m.status],
-      ["Files", (m) => m.files.length], ["Submitted", (m) => m.createdAt ?? ""],
+    const cols: [Key, (m: Mission) => string | number][] = [
+      ["csv.ref", (m) => m.ref], ["csv.date", (m) => m.day], ["csv.work", (m) => work(m.work)], ["csv.area", (m) => area(m.area)],
+      ["csv.engineer", (m) => m.engineer], ["csv.location", (m) => m.place], ["csv.gps", (m) => m.coords ?? ""], ["csv.reason", (m) => m.reason],
+      ["csv.status", (m) => t(`status.${m.status}`)], ["csv.files", (m) => m.files.length], ["csv.submitted", (m) => m.createdAt ?? ""],
     ];
     const cell = (v: string | number) => {
       let s = String(v ?? "");
       if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`; // avoid spreadsheet formula injection
       return `"${s.replace(/"/g, '""')}"`;
     };
-    const csv = [cols.map((c) => c[0]), ...filtered.map((m) => cols.map((c) => c[1](m)))].map((r) => r.map(cell).join(",")).join("\r\n");
+    const csv = [cols.map((c) => t(c[0])), ...filtered.map((m) => cols.map((c) => c[1](m)))].map((r) => r.map(cell).join(",")).join("\r\n");
     const a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob(["﻿" + csv], { type: "text/csv;charset=utf-8" }));
     a.download = `missions-${today ?? "export"}.csv`;
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-    toast.success("Export ready", { description: `${filtered.length} missions exported to CSV` });
+    toast.success(t("toast.exported"), { description: t("toast.exportedDesc", { n: filtered.length }) });
   };
 
-  const kpis: { key: Tab; label: string; icon: React.ReactNode; tone: string; hint: string }[] = [
-    { key: "all", label: "Total missions", icon: <ClipboardList />, tone: "bg-zinc-900 text-white", hint: "All submissions" },
-    { key: "Pending", label: "Pending review", icon: <Clock />, tone: "bg-amber-100 text-amber-700", hint: "Waiting for you" },
-    { key: "Approved", label: "Approved", icon: <CircleCheck />, tone: "bg-green-100 text-green-700", hint: "Cleared missions" },
-    { key: "Rejected", label: "Rejected", icon: <CircleX />, tone: "bg-red-100 text-red-700", hint: "Sent back" },
+  const kpis: { key: Tab; icon: React.ReactNode; tone: string }[] = [
+    { key: "all", icon: <ClipboardList />, tone: "bg-zinc-900 text-white" },
+    { key: "Pending", icon: <Clock />, tone: "bg-amber-100 text-amber-700" },
+    { key: "Approved", icon: <CircleCheck />, tone: "bg-green-100 text-green-700" },
+    { key: "Rejected", icon: <CircleX />, tone: "bg-red-100 text-red-700" },
   ];
 
-  const tabLabel = tab === "all" ? "All missions" : tab === "Pending" ? "Pending review" : tab;
+  const tabLabel = t(`tab.${tab}`);
   const toTop = () => (lenis ? lenis.scrollTo(0, { duration: 0.9 }) : window.scrollTo({ top: 0, behavior: "smooth" }));
 
   return (
@@ -169,24 +174,25 @@ export function AdminDashboard({ defaultSidebarOpen = true }: { defaultSidebarOp
       <SidebarInset className="min-w-0 bg-zinc-50 md:peer-data-[variant=inset]:border">
         {/* Top bar */}
         <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center gap-2 border-b bg-zinc-50/90 px-3 backdrop-blur-md sm:px-5 md:rounded-t-xl">
-          <SidebarTrigger className="-ml-1 size-9" />
-          <Separator orientation="vertical" className="mr-1 data-[orientation=vertical]:h-4" />
+          <SidebarTrigger className="-ms-1 size-9 rtl:-scale-x-100" />
+          <Separator orientation="vertical" className="me-1 data-[orientation=vertical]:h-4" />
           <Breadcrumb className="min-w-0">
             <BreadcrumbList className="flex-nowrap">
               <BreadcrumbItem className="max-sm:hidden">
-                <BreadcrumbLink asChild><button type="button" onClick={toTop}>Admin</button></BreadcrumbLink>
+                <BreadcrumbLink asChild><button type="button" onClick={toTop}>{t("dash.admin")}</button></BreadcrumbLink>
               </BreadcrumbItem>
               <BreadcrumbSeparator className="max-sm:hidden" />
-              <BreadcrumbItem className="max-sm:hidden"><span>Dashboard</span></BreadcrumbItem>
+              <BreadcrumbItem className="max-sm:hidden"><span>{t("dash.dashboard")}</span></BreadcrumbItem>
               <BreadcrumbSeparator className="max-sm:hidden" />
               <BreadcrumbItem>
                 <BreadcrumbPage className="truncate font-medium">{tabLabel}</BreadcrumbPage>
               </BreadcrumbItem>
             </BreadcrumbList>
           </Breadcrumb>
-          <span className="ml-auto inline-flex h-7 shrink-0 items-center gap-2 rounded-full border bg-white px-2.5 text-xs text-muted-foreground">
-            <i className="live-dot size-1.5 rounded-full bg-green-500" /> Live
+          <span className="ms-auto inline-flex h-7 shrink-0 items-center gap-2 rounded-full border bg-white px-2.5 text-xs text-muted-foreground">
+            <i className="live-dot size-1.5 rounded-full bg-green-500" /> {t("dash.live")}
           </span>
+          <LangSwitch />
         </header>
 
         <div className="mx-auto grid w-full max-w-[1280px] grid-cols-1 gap-5 px-3 pt-5 pb-16 sm:gap-6 sm:px-6 sm:pt-7 lg:px-8">
@@ -198,17 +204,17 @@ export function AdminDashboard({ defaultSidebarOpen = true }: { defaultSidebarOp
             className="flex flex-wrap items-end justify-between gap-4"
           >
             <div>
-              <h1 className="text-[28px] leading-tight font-semibold tracking-tight">Dashboard</h1>
+              <h1 className="text-[28px] leading-tight font-semibold tracking-tight">{t("dash.dashboard")}</h1>
               <p className="mt-1 text-muted-foreground">
-                {today ? fmtDate(today, { weekday: "long", day: "numeric", month: "long", year: "numeric" }) : " "}
+                {today ? fmtDate(today, { weekday: "long", day: "numeric", month: "long", year: "numeric" }, locale) : " "}
               </p>
             </div>
             <div className="flex flex-wrap gap-2">
               <Button variant="outline" className="h-10 rounded-xl px-4" onClick={exportCsv} disabled={!filtered.length}>
-                <Download /> Export CSV
+                <Download /> {t("dash.export")}
               </Button>
               <Button asChild className="h-10 rounded-xl px-4 hover:bg-zinc-800">
-                <Link href="/#register"><Plus /> New mission</Link>
+                <Link href="/#register"><Plus /> {t("dash.new")}</Link>
               </Button>
             </div>
           </motion.div>
@@ -226,17 +232,17 @@ export function AdminDashboard({ defaultSidebarOpen = true }: { defaultSidebarOp
                 whileTap={{ scale: 0.97 }}
                 transition={{ ...SPRING, delay: reduce ? 0 : 0.05 + i * 0.06 }}
                 aria-pressed={tab === k.key}
-                className={cn(pop, "p-4 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50 sm:p-5", tab === k.key && "border-zinc-900 ring-1 ring-zinc-900")}
+                className={cn(pop, "p-4 text-start outline-none focus-visible:ring-3 focus-visible:ring-ring/50 sm:p-5", tab === k.key && "border-zinc-900 ring-1 ring-zinc-900")}
               >
                 <div className="flex items-start justify-between gap-2">
                   <span className={cn("grid size-10 place-items-center rounded-xl [&_svg]:size-5", k.tone)}>{k.icon}</span>
-                  {tab === k.key && <span className="rounded-full bg-zinc-900 px-2 py-0.5 text-[11px] font-medium text-white">Showing</span>}
+                  {tab === k.key && <span className="rounded-full bg-zinc-900 px-2 py-0.5 text-[11px] font-medium text-white">{t("kpi.showing")}</span>}
                 </div>
                 <div className="tabular mt-4 text-3xl font-semibold tracking-tight sm:text-4xl">
                   <CountUp value={counts[k.key]} />
                 </div>
-                <p className="mt-1 text-sm font-medium">{k.label}</p>
-                <p className="text-xs text-muted-foreground">{k.hint}</p>
+                <p className="mt-1 text-sm font-medium">{t(`kpi.${k.key}`)}</p>
+                <p className="text-xs text-muted-foreground">{t(`kpi.${k.key}Hint`)}</p>
               </motion.button>
             ))}
           </div>
@@ -250,14 +256,14 @@ export function AdminDashboard({ defaultSidebarOpen = true }: { defaultSidebarOp
           >
             <span className="grid size-10 place-items-center rounded-xl bg-white/10"><CalendarDays className="size-5" /></span>
             <div>
-              <p className="text-sm text-zinc-400">This month&apos;s field days</p>
+              <p className="text-sm text-zinc-400">{t("dash.monthDays")}</p>
               <p className="tabular text-lg font-semibold">
-                <CountUp value={monthDays} /> <span className="text-sm font-normal text-zinc-400">of {MONTHLY_TARGET} days scheduled</span>
+                <CountUp value={monthDays} /> <span className="text-sm font-normal text-zinc-400">{t("dash.ofDays", { n: MONTHLY_TARGET })}</span>
               </p>
             </div>
             <div className="flex min-w-48 flex-1 basis-full items-center gap-4 sm:basis-auto">
               <div className="h-2 flex-1 overflow-hidden rounded-full bg-white/15">
-                <motion.div className="h-full origin-left rounded-full bg-white" initial={{ scaleX: 0 }} animate={{ scaleX: Math.min(1, monthDays / MONTHLY_TARGET) }} transition={{ duration: 1, ease: EASE }} />
+                <motion.div className="h-full origin-left rounded-full bg-white rtl:origin-right" initial={{ scaleX: 0 }} animate={{ scaleX: Math.min(1, monthDays / MONTHLY_TARGET) }} transition={{ duration: 1, ease: EASE }} />
               </div>
               <span className="tabular text-sm font-medium">{Math.round(Math.min(1, monthDays / MONTHLY_TARGET) * 100)}%</span>
             </div>
@@ -266,32 +272,32 @@ export function AdminDashboard({ defaultSidebarOpen = true }: { defaultSidebarOp
           {/* Missions */}
           <section id="missions" className="grid gap-4">
             <div className="flex flex-wrap items-center gap-3">
-              <h2 className="mr-auto text-lg font-semibold tracking-tight">Missions</h2>
+              <h2 className="me-auto text-lg font-semibold tracking-tight">{t("dash.missions")}</h2>
               <div className="relative w-full sm:w-72">
-                <Search className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground" />
+                <Search className="pointer-events-none absolute top-1/2 start-3.5 size-4 -translate-y-1/2 text-muted-foreground" />
                 <Input
                   ref={searchRef}
                   value={q}
                   onChange={(e) => { setQ(e.target.value); setLimit(PAGE); }}
-                  placeholder="Search missions…"
-                  className="h-10 rounded-xl bg-white pl-10 text-[15px] md:text-sm"
+                  placeholder={t("dash.search")}
+                  className="h-10 rounded-xl bg-white ps-10 text-[15px] md:text-sm"
                 />
-                <kbd className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 rounded border bg-zinc-50 px-1.5 font-mono text-[11px] text-muted-foreground max-sm:hidden">/</kbd>
+                <kbd className="pointer-events-none absolute top-1/2 end-3 -translate-y-1/2 rounded border bg-zinc-50 px-1.5 font-mono text-[11px] text-muted-foreground max-sm:hidden">/</kbd>
               </div>
             </div>
 
             {/* Segmented tabs with a sliding pill */}
             <div className="grid w-full grid-cols-4 gap-1 rounded-xl border bg-white p-1 sm:flex sm:w-fit">
-              {(["all", "Pending", "Approved", "Rejected"] as Tab[]).map((t) => (
+              {(["all", "Pending", "Approved", "Rejected"] as Tab[]).map((key) => (
                 <button
-                  key={t}
+                  key={key}
                   type="button"
-                  onClick={() => chooseTab(t)}
-                  className={cn("relative flex h-8 min-w-0 items-center justify-center gap-1.5 rounded-lg px-1 text-[13px] font-medium transition-colors sm:px-3 sm:text-sm", tab === t ? "text-white" : "text-zinc-600 hover:text-foreground")}
+                  onClick={() => chooseTab(key)}
+                  className={cn("relative flex h-8 min-w-0 items-center justify-center gap-1.5 rounded-lg px-1 text-[13px] font-medium transition-colors sm:px-3 sm:text-sm", tab === key ? "text-white" : "text-zinc-600 hover:text-foreground")}
                 >
-                  {tab === t && <motion.span layoutId="tab-pill" transition={SPRING} className="absolute inset-0 rounded-lg bg-zinc-900" />}
-                  <span className="relative">{t === "all" ? "All" : t}</span>
-                  <span className={cn("tabular relative rounded-md px-1.5 text-xs max-sm:hidden", tab === t ? "bg-white/15" : "bg-zinc-100")}>{counts[t]}</span>
+                  {tab === key && <motion.span layoutId="tab-pill" transition={SPRING} className="absolute inset-0 rounded-lg bg-zinc-900" />}
+                  <span className="relative truncate">{t(key === "all" ? "tab.allShort" : `tab.${key}`)}</span>
+                  <span className={cn("tabular relative rounded-md px-1.5 text-xs max-sm:hidden", tab === key ? "bg-white/15" : "bg-zinc-100")}>{counts[key]}</span>
                 </button>
               ))}
             </div>
@@ -303,8 +309,8 @@ export function AdminDashboard({ defaultSidebarOpen = true }: { defaultSidebarOp
             ) : filtered.length === 0 ? (
               <motion.div initial={{ opacity: 0, scale: 0.97 }} animate={{ opacity: 1, scale: 1 }} className={cn(pop, "grid justify-items-center gap-1.5 px-6 py-14 text-center text-muted-foreground")}>
                 <span className="mb-1.5 grid size-12 place-items-center rounded-2xl bg-zinc-100 text-foreground"><Inbox className="size-5" /></span>
-                <b className="text-[15px] font-medium text-foreground">{all.length ? "Nothing here" : "No missions yet"}</b>
-                {all.length ? "No missions match this filter." : "Missions submitted from the form will pop up here instantly."}
+                <b className="text-[15px] font-medium text-foreground">{all.length ? t("dash.nothing") : t("dash.noMissions")}</b>
+                {all.length ? t("dash.noMatch") : t("dash.willAppear")}
               </motion.div>
             ) : (
               <motion.div layout className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
@@ -318,7 +324,7 @@ export function AdminDashboard({ defaultSidebarOpen = true }: { defaultSidebarOp
 
             {filtered.length > shown.length && (
               <Button variant="outline" className="h-10 justify-self-center rounded-xl bg-white px-5" onClick={() => setLimit((l) => l + PAGE)}>
-                Show more · {filtered.length - shown.length} left
+                {t("dash.more", { n: filtered.length - shown.length })}
               </Button>
             )}
           </section>
@@ -326,7 +332,7 @@ export function AdminDashboard({ defaultSidebarOpen = true }: { defaultSidebarOp
       </SidebarInset>
 
       <Sheet open={active !== null} onOpenChange={(o) => !o && setActiveId(null)}>
-        <SheetContent className="w-full gap-0 p-0 data-[side=right]:sm:max-w-[520px]">
+        <SheetContent side={rtl ? "left" : "right"} className="w-full gap-0 p-0 data-[side=left]:sm:max-w-[520px] data-[side=right]:sm:max-w-[520px]">
           {active && <MissionDetail mission={active} onStatus={(s) => setStatus(active, s)} onClose={() => setActiveId(null)} />}
         </SheetContent>
       </Sheet>
@@ -342,6 +348,7 @@ function MissionCard({
   const reduce = useReducedMotion();
   const d = new Date(`${m.day}T00:00`);
   const Work = m.work === "Electrical works" ? Zap : Building2;
+  const { t, locale, area, work } = useT();
   return (
     <motion.article
       layout
@@ -355,17 +362,17 @@ function MissionCard({
       onKeyDown={(e) => { if (e.key === "Enter") onOpen(); }}
       tabIndex={0}
       role="button"
-      aria-label={`Open ${m.ref}, ${m.area}`}
+      aria-label={t("dash.open", { ref: m.ref, area: area(m.area) })}
     >
       <div className="flex items-start gap-3">
         <span className="grid size-12 shrink-0 content-center justify-items-center rounded-xl bg-zinc-100 leading-tight transition-colors duration-300 group-hover:bg-zinc-900 group-hover:text-white">
           <b className="text-lg font-semibold">{d.getDate()}</b>
-          <small className="text-[10px] tracking-wider uppercase opacity-70">{d.toLocaleDateString("en-GB", { month: "short" })}</small>
+          <small className="text-[10px] tracking-wider uppercase opacity-70">{d.toLocaleDateString(locale, { month: "short" })}</small>
         </span>
         <div className="min-w-0 flex-1">
           <p className="font-mono text-xs text-muted-foreground">{m.ref}</p>
-          <h3 className="truncate text-base font-semibold">{m.area}</h3>
-          <p className="flex items-center gap-1.5 text-[13px] text-muted-foreground"><Work className="size-3.5" />{m.work}</p>
+          <h3 className="truncate text-base font-semibold">{area(m.area)}</h3>
+          <p className="flex items-center gap-1.5 text-[13px] text-muted-foreground"><Work className="size-3.5" />{work(m.work)}</p>
         </div>
         <StatusBadge status={m.status} />
       </div>
@@ -375,13 +382,13 @@ function MissionCard({
       <div className="mt-3 flex items-center gap-3 border-t pt-3 text-xs text-muted-foreground">
         <span className="flex min-w-0 items-center gap-1.5"><User className="size-3.5 shrink-0" /><span className="truncate">{m.engineer || "—"}</span></span>
         <span className="flex items-center gap-1.5"><Paperclip className="size-3.5" />{m.files.length}</span>
-        <span className="ml-auto">{fmtDate(m.day, { weekday: "short" })}</span>
+        <span className="ms-auto">{fmtDate(m.day, { weekday: "short" }, locale)}</span>
       </div>
 
       {m.status === "Pending" && (
         <div className="mt-3 grid grid-cols-2 gap-2" onClick={(e) => e.stopPropagation()}>
-          <Button variant="outline" className="h-9 rounded-xl" onClick={() => onStatus("Rejected")}><X /> Reject</Button>
-          <Button className="h-9 rounded-xl hover:bg-zinc-800" onClick={() => onStatus("Approved")}><Check /> Approve</Button>
+          <Button variant="outline" className="h-9 rounded-xl" onClick={() => onStatus("Rejected")}><X /> {t("dash.reject")}</Button>
+          <Button className="h-9 rounded-xl hover:bg-zinc-800" onClick={() => onStatus("Approved")}><Check /> {t("dash.approve")}</Button>
         </div>
       )}
     </motion.article>
@@ -395,52 +402,53 @@ function MissionDetail({ mission: m, onStatus, onClose }: { mission: Mission; on
   const docs = indexed.filter((f) => !isImage(f.file));
   const photos = indexed.filter((f) => isImage(f.file));
   const coords = (m.coords ?? m.place).match(COORDS);
-  const when = (s?: string | null) => (s ? new Date(s).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" }) : null);
+  const { t, locale, server, area, work } = useT();
+  const when = (s?: string | null) => (s ? new Date(s).toLocaleString(locale, { dateStyle: "medium", timeStyle: "short" }) : null);
 
   return (
     <>
-      <SheetHeader className="border-b px-6 py-5 pr-14">
+      <SheetHeader className="border-b px-6 py-5 pe-14">
         <SheetTitle className="flex flex-wrap items-center gap-2.5 text-lg font-semibold tracking-tight">
           <span className="font-mono">{m.ref}</span>
           <StatusBadge status={m.status} />
         </SheetTitle>
-        <SheetDescription>{m.area} · {m.work}</SheetDescription>
+        <SheetDescription>{area(m.area)} · {work(m.work)}</SheetDescription>
       </SheetHeader>
 
       <div data-lenis-prevent className="grid flex-1 content-start gap-6 overflow-y-auto overscroll-contain p-6">
         <dl className="grid gap-3 sm:grid-cols-2">
-          <Detail label="Visit date">{fmtDate(m.day, { weekday: "long", day: "numeric", month: "long", year: "numeric" })}</Detail>
-          <Detail label="Engineer">{m.engineer || "—"}</Detail>
-          <Detail label="Location" wide>
+          <Detail label={t("detail.date")}>{fmtDate(m.day, { weekday: "long", day: "numeric", month: "long", year: "numeric" }, locale)}</Detail>
+          <Detail label={t("detail.engineer")}>{m.engineer || "—"}</Detail>
+          <Detail label={t("detail.location")} wide>
             <span className="inline-flex flex-wrap items-center gap-x-2">
               {m.place ? <><MapPin className="size-3.5" />{m.place}</> : "—"}
               {coords && (
                 <a href={`https://www.google.com/maps?q=${coords[1]},${coords[2]}`} target="_blank" rel="noopener noreferrer" className="text-[13px] font-normal underline underline-offset-3">
-                  Open in Maps
+                  {t("detail.maps")}
                 </a>
               )}
             </span>
           </Detail>
-          <Detail label="Submitted">{when(m.createdAt) ?? "—"}</Detail>
-          <Detail label="Reviewed">{when(m.reviewedAt) ?? "Not yet"}</Detail>
+          <Detail label={t("detail.submitted")}>{when(m.createdAt) ?? "—"}</Detail>
+          <Detail label={t("detail.reviewed")}>{when(m.reviewedAt) ?? t("detail.notYet")}</Detail>
         </dl>
 
         <section>
-          <h3 className="mb-2.5 text-[13px] font-semibold">Reason for visit</h3>
+          <h3 className="mb-2.5 text-[13px] font-semibold">{t("detail.reason")}</h3>
           <p className="rounded-2xl border bg-zinc-50 px-4 py-3.5 break-words whitespace-pre-wrap">{m.reason}</p>
         </section>
 
         <section>
-          <h3 className="mb-2.5 flex justify-between text-[13px] font-semibold">Documents <span className="font-normal text-muted-foreground">{docs.length}</span></h3>
-          {docs.length ? <div className="grid gap-2">{docs.map((f) => <DocRow key={f.url} {...f} />)}</div> : <p className="text-[13px] text-muted-foreground">No documents attached.</p>}
+          <h3 className="mb-2.5 flex justify-between text-[13px] font-semibold">{t("detail.documents")} <span className="font-normal text-muted-foreground">{docs.length}</span></h3>
+          {docs.length ? <div className="grid gap-2">{docs.map((f) => <DocRow key={f.url} {...f} />)}</div> : <p className="text-[13px] text-muted-foreground">{t("detail.noDocs")}</p>}
         </section>
 
         <section>
-          <h3 className="mb-2.5 flex justify-between text-[13px] font-semibold">Photos <span className="font-normal text-muted-foreground">{photos.length}</span></h3>
+          <h3 className="mb-2.5 flex justify-between text-[13px] font-semibold">{t("detail.photos")} <span className="font-normal text-muted-foreground">{photos.length}</span></h3>
           {photos.length ? (
             <div className="grid grid-cols-3 gap-2">{photos.map((f, i) => <Photo key={f.url} {...f} i={i} />)}</div>
           ) : (
-            <p className="text-[13px] text-muted-foreground">No photos attached.</p>
+            <p className="text-[13px] text-muted-foreground">{t("detail.noPhotos")}</p>
           )}
         </section>
       </div>
@@ -448,37 +456,37 @@ function MissionDetail({ mission: m, onStatus, onClose }: { mission: Mission; on
       <div className="flex items-center gap-2 border-t px-6 py-4">
         <AlertDialog>
           <AlertDialogTrigger asChild>
-            <Button variant="ghost" size="icon" className="size-10 rounded-xl text-destructive hover:bg-red-50 hover:text-destructive" aria-label="Delete mission">
+            <Button variant="ghost" size="icon" className="size-10 rounded-xl text-destructive hover:bg-red-50 hover:text-destructive" aria-label={t("detail.delete")}>
               <Trash2 />
             </Button>
           </AlertDialogTrigger>
           <AlertDialogContent>
             <AlertDialogHeader>
-              <AlertDialogTitle>Delete {m.ref}?</AlertDialogTitle>
-              <AlertDialogDescription>The mission and all its files will be permanently removed. This cannot be undone.</AlertDialogDescription>
+              <AlertDialogTitle>{t("detail.deleteTitle", { ref: m.ref })}</AlertDialogTitle>
+              <AlertDialogDescription>{t("detail.deleteText")}</AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>
-              <AlertDialogCancel>Cancel</AlertDialogCancel>
+              <AlertDialogCancel>{t("detail.cancel")}</AlertDialogCancel>
               <AlertDialogAction
                 className="bg-destructive text-white hover:bg-destructive/90"
                 onClick={async () => {
                   try {
                     await missionsApi.remove(m.id);
                     onClose();
-                    toast.success("Mission deleted", { description: m.ref });
+                    toast.success(t("toast.deleted"), { description: m.ref });
                   } catch (e) {
-                    toast.error("Could not delete the mission", { description: e instanceof Error ? e.message : undefined });
+                    toast.error(t("toast.deleteFailed"), { description: e instanceof Error ? server(e.message) : undefined });
                   }
                 }}
               >
-                Delete
+                {t("detail.confirmDelete")}
               </AlertDialogAction>
             </AlertDialogFooter>
           </AlertDialogContent>
         </AlertDialog>
         <div className="flex-1" />
-        <Button variant="outline" className="h-10 rounded-xl px-4" disabled={m.status === "Rejected"} onClick={() => onStatus("Rejected")}><X /> Reject</Button>
-        <Button className="h-10 rounded-xl px-4 hover:bg-zinc-800" disabled={m.status === "Approved"} onClick={() => onStatus("Approved")}><Check /> Approve</Button>
+        <Button variant="outline" className="h-10 rounded-xl px-4" disabled={m.status === "Rejected"} onClick={() => onStatus("Rejected")}><X /> {t("dash.reject")}</Button>
+        <Button className="h-10 rounded-xl px-4 hover:bg-zinc-800" disabled={m.status === "Approved"} onClick={() => onStatus("Approved")}><Check /> {t("dash.approve")}</Button>
       </div>
     </>
   );
@@ -496,6 +504,7 @@ function Detail({ label, wide, children }: { label: string; wide?: boolean; chil
 type FileLink = { file: MissionFile; url: string; download: string };
 
 function DocRow({ file, download }: FileLink) {
+  const { t } = useT();
   return (
     <div className="flex items-center gap-3 rounded-xl border px-3 py-2.5">
       <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-zinc-100"><FileText className="size-4" /></span>
@@ -504,13 +513,14 @@ function DocRow({ file, download }: FileLink) {
         <small className="text-xs text-muted-foreground">{fileSize(file.size)}</small>
       </span>
       <Button asChild variant="outline" size="sm" className="h-8 rounded-lg px-2.5">
-        <a href={download} download={file.name}><Download /> Download</a>
+        <a href={download} download={file.name}><Download /> {t("detail.download")}</a>
       </Button>
     </div>
   );
 }
 
 function Photo({ file, url, i }: FileLink & { i: number }) {
+  const { t } = useT();
   return (
     <motion.a
       href={url}
@@ -520,7 +530,7 @@ function Photo({ file, url, i }: FileLink & { i: number }) {
       animate={{ opacity: 1, scale: 1 }}
       transition={{ ...SPRING, delay: i * 0.04 }}
       className="group aspect-square overflow-hidden rounded-xl border bg-zinc-100"
-      aria-label={`Open ${file.name}`}
+      aria-label={t("detail.openFile", { name: file.name })}
     >
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src={url} alt={file.name} loading="lazy" className="size-full object-cover transition-transform duration-500 group-hover:scale-105" />
