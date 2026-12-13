@@ -601,7 +601,11 @@ function MissionForm({
               <div className="grid grid-cols-[repeat(auto-fill,minmax(80px,1fr))] gap-2">
                 <AnimatePresence>
                   {docs.map((d, i) => (
-                    <DocTile key={`${d.name}-${d.lastModified}-${i}`} file={d} onRemove={() => setDocs((all) => all.filter((x) => x !== d))} />
+                    isImage(d) ? (
+                      <Thumb key={`${d.name}-${d.lastModified}-${i}`} file={d} onRemove={() => setDocs((all) => all.filter((x) => x !== d))} />
+                    ) : (
+                      <DocTile key={`${d.name}-${d.lastModified}-${i}`} file={d} onRemove={() => setDocs((all) => all.filter((x) => x !== d))} />
+                    )
                   ))}
                 </AnimatePresence>
                 <AddTile label={t("form.addMore")} onFiles={addDocs} />
@@ -869,10 +873,10 @@ function DocTile({ file, onRemove }: { file: File; onRemove: () => void }) {
       exit={{ opacity: 0, scale: 0.9 }}
       transition={{ duration: 0.3, ease: EASE }}
       title={file.name}
-      className="relative flex aspect-square flex-col items-center justify-center gap-1 overflow-hidden rounded-lg border bg-white px-1.5 text-center"
+      className="relative flex aspect-square flex-col items-center justify-center gap-1 overflow-hidden rounded-lg border bg-white px-1.5 pt-4 pb-1 text-center"
     >
-      <span className="relative grid size-9 place-items-center rounded-lg bg-primary/10 text-primary">
-        <FileText className="size-5" />
+      <span className="relative grid size-8 place-items-center rounded-lg bg-primary/10 text-primary">
+        <FileText className="size-[18px]" />
       </span>
       {ext && <span className="rounded bg-zinc-100 px-1 text-[9px] leading-4 font-semibold text-zinc-600">{ext}</span>}
       <span dir="auto" className="w-full truncate text-[10.5px] leading-tight text-zinc-700">{file.name}</span>
