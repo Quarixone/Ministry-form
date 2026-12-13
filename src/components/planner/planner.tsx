@@ -9,6 +9,7 @@ import {
   ImageIcon, Loader2, Lock, LocateFixed, MapPin, Target, User, X, Zap, Building2,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { LIMITS } from "@/lib/types";
 import { AREA_AR, useT } from "@/lib/i18n";
 import {
   AREAS, MONTHLY_TARGET, type MissionStatus, type MissionSummary, type WorkType, fileSize, fmtDate, isImage, missionsApi, monthName, nearestArea, pad,
@@ -389,9 +390,16 @@ function MissionForm({
   const [place, setPlace] = useState("");
   const [coords, setCoords] = useState("");
   const [reason, setReason] = useState("");
-  const [doc, setDoc] = useState<File | null>(null);
+  const [docs, setDocs] = useState<File[]>([]);
   const [photos, setPhotos] = useState<File[]>([]);
-  const addPhotos = (f: File[]) => setPhotos((p) => [...p, ...f.filter(isImage)]);
+  // Documents and photos share one limit on files per mission.
+  const room = LIMITS.files - docs.length - photos.length;
+  const take = (f: File[]) => {
+    if (f.length > room) toast.error(t("form.tooMany", { n: LIMITS.files }));
+    return f.slice(0, Math.max(0, room));
+  };
+  const addDocs = (f: File[]) => setDocs((d) => [...d, ...take(f)]);
+  const addPhotos = (f: File[]) => setPhotos((p) => [...p, ...take(f.filter(isImage))]);
   const [locating, setLocating] = useState(false);
   const [locMsg, setLocMsg] = useState<{ text: string; err?: boolean } | null>(null);
   const [saving, setSaving] = useState(false);
@@ -471,9 +479,9 @@ function MissionForm({
       const savedDay = day;
       const saved = await missionsApi.create(
         { day: savedDay, work, area: area.trim(), engineer: engineer.trim(), place: place.trim(), coords: place.trim() ? coords || null : null, reason: reason.trim() },
-        [...(doc ? [doc] : []), ...photos],
+        [...docs, ...photos],
       );
-      setArea(""); setPlace(""); setCoords(""); setReason(""); setDoc(null); setPhotos([]); setLocMsg(null); setWork("Electrical works");
+      setArea(""); setPlace(""); setCoords(""); setReason(""); setDocs([]); setPhotos([]); setLocMsg(null); setWork("Electrical works");
       setFormKey((k) => k + 1); // remount inputs so :user-invalid styling clears
       toast.success(t("toast.saved"), { description: t("toast.savedDesc", { ref: saved.ref }) });
       onSaved(saved.id, savedDay);
@@ -587,15 +595,17 @@ function MissionForm({
 
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label={t("form.document")} optional>
-            <DropZone icon={<FileText />} title={t("form.uploadDoc")} hint={t("form.uploadDocHint")} onFiles={(f) => f[0] && setDoc(f[0])} />
-            {doc && (
-              <motion.span initial={{ opacity: 0, scale: 0.92 }} animate={{ opacity: 1, scale: 1 }} className="inline-flex h-8 max-w-full items-center gap-2 justify-self-start rounded-lg border bg-white ps-2.5 pe-1.5 text-[13px]">
-                <FileText className="size-3.5 shrink-0" />
-                <span className="truncate">{doc.name} · {fileSize(doc.size)}</span>
-                <button type="button" aria-label={t("form.removeDoc")} onClick={() => setDoc(null)} className="grid size-5.5 place-items-center rounded-md text-muted-foreground hover:bg-zinc-100 hover:text-foreground">
-                  <X className="size-3.5" />
-                </button>
-              </motion.span>
+            {docs.length === 0 ? (
+              <DropZone icon={<FileText />} title={t("form.uploadDoc")} hint={t("form.uploadDocHint")} multiple onFiles={addDocs} />
+            ) : (
+              <div className="grid grid-cols-[repeat(auto-fill,minmax(80px,1fr))] gap-2">
+                <AnimatePresence>
+                  {docs.map((d, i) => (
+                    <DocTile key={`${d.name}-${d.lastModified}-${i}`} file={d} onRemove={() => setDocs((all) => all.filter((x) => x !== d))} />
+                  ))}
+                </AnimatePresence>
+                <AddTile label={t("form.addMore")} onFiles={addDocs} />
+              </div>
             )}
           </Field>
           <Field label={t("form.photos")} optional>
@@ -608,7 +618,7 @@ function MissionForm({
                     <Thumb key={`${p.name}-${p.lastModified}-${i}`} file={p} onRemove={() => setPhotos((all) => all.filter((x) => x !== p))} />
                   ))}
                 </AnimatePresence>
-                <AddTile label={t("form.addMore")} onFiles={addPhotos} />
+                <AddTile label={t("form.addMore")} accept="image/*" onFiles={addPhotos} />
               </div>
             )}
           </Field>
@@ -815,7 +825,7 @@ function DropZone({
 }
 
 /** Dashed "+" tile after the photo thumbnails: tap to pick more photos, or drop them on it. */
-function AddTile({ label, onFiles }: { label: string; onFiles: (f: File[]) => void }) {
+function AddTile({ label, accept, onFiles }: { label: string; accept?: string; onFiles: (f: File[]) => void }) {
   const [over, setOver] = useState(false);
   return (
     <motion.label
@@ -837,13 +847,40 @@ function AddTile({ label, onFiles }: { label: string; onFiles: (f: File[]) => vo
       </span>
       <input
         type="file"
-        accept="image/*"
+        accept={accept}
         multiple
         className="sr-only"
         aria-label={label}
         onChange={(e) => { onFiles([...(e.target.files ?? [])]); e.target.value = ""; }}
       />
     </motion.label>
+  );
+}
+
+/** Square tile for an attached document: type, name and size, with a remove button. */
+function DocTile({ file, onRemove }: { file: File; onRemove: () => void }) {
+  const { t } = useT();
+  const ext = file.name.includes(".") ? file.name.split(".").pop()!.slice(0, 4).toUpperCase() : "";
+  return (
+    <motion.div
+      layout
+      initial={{ opacity: 0, scale: 0.9 }}
+      animate={{ opacity: 1, scale: 1 }}
+      exit={{ opacity: 0, scale: 0.9 }}
+      transition={{ duration: 0.3, ease: EASE }}
+      title={file.name}
+      className="relative flex aspect-square flex-col items-center justify-center gap-1 overflow-hidden rounded-lg border bg-white px-1.5 text-center"
+    >
+      <span className="relative grid size-9 place-items-center rounded-lg bg-primary/10 text-primary">
+        <FileText className="size-5" />
+      </span>
+      {ext && <span className="rounded bg-zinc-100 px-1 text-[9px] leading-4 font-semibold text-zinc-600">{ext}</span>}
+      <span dir="auto" className="w-full truncate text-[10.5px] leading-tight text-zinc-700">{file.name}</span>
+      <span className="text-[10px] leading-none text-zinc-400">{fileSize(file.size)}</span>
+      <button type="button" aria-label={t("form.remove", { name: file.name })} onClick={onRemove} className="absolute top-1 end-1 grid size-5.5 place-items-center rounded-full bg-zinc-950/70 text-white">
+        <X className="size-3" />
+      </button>
+    </motion.div>
   );
 }
 
