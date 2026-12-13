@@ -287,7 +287,7 @@ export function AdminDashboard({ defaultSidebarOpen = true }: { defaultSidebarOp
             </div>
 
             {/* Segmented tabs with a sliding pill */}
-            <div className="grid w-full grid-cols-4 gap-1 rounded-xl border bg-white p-1 sm:flex sm:w-fit">
+            <div className="grid w-full grid-cols-2 gap-1 rounded-xl border bg-white p-1 min-[480px]:grid-cols-4 sm:flex sm:w-fit">
               {(["all", "Pending", "Approved", "Rejected"] as Tab[]).map((key) => (
                 <button
                   key={key}

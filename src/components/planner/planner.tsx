@@ -165,9 +165,9 @@ export function Planner() {
                 <h2 className="text-lg font-bold tracking-tight text-slate-900 sm:text-xl">{t("list.title")}</h2>
                 <span className="tabular shrink-0 text-[15px] font-bold text-slate-900">{t("list.done", { done, total: rows.length })}</span>
               </div>
-              <div className="mt-4 h-2 overflow-hidden rounded-full bg-slate-100">
+              <div className="mt-4 h-2 overflow-hidden rounded-full bg-slate-200">
                 <div
-                  className="h-full origin-left rounded-full bg-[#17a266] transition-transform duration-700 ease-[cubic-bezier(.22,1,.36,1)] rtl:origin-right"
+                  className="h-full origin-left rounded-full bg-[#0f8a4f] transition-transform duration-700 ease-[cubic-bezier(.22,1,.36,1)] rtl:origin-right"
                   style={{ transform: `scaleX(${rows.length ? done / rows.length : 0})` }}
                 />
               </div>
@@ -226,27 +226,27 @@ function Stat({ label, icon, delay, children }: { label: string; icon: React.Rea
 /** Status colours shared by the calendar dots, legend and mission rows. */
 const LEGEND: MissionStatus[] = ["Approved", "Rejected", "Pending"];
 const DOT: Record<MissionStatus, string> = {
-  Approved: "bg-[#17b26a]",
-  Pending: "bg-amber-400",
-  Rejected: "bg-[#ef4444]",
+  Approved: "bg-[#0f8a4f]",
+  Pending: "bg-amber-500",
+  Rejected: "bg-[#d92d20]",
 };
 
 /** Day tiles: green with a checkmark when completed, red with a 3×3 dot grid when incomplete. */
 const TILE: Record<MissionStatus, string> = {
-  Approved: "bg-[#e7f6ee] text-[#18794e] hover:bg-[#d9f1e4]",
-  Pending: "bg-amber-50 text-amber-700 hover:bg-amber-100",
-  Rejected: "bg-[#fdecec] text-[#b42318] hover:bg-[#fbdede]",
+  Approved: "bg-[#c9ecd8] text-[#0b5d36] hover:bg-[#b9e5cb]",
+  Pending: "bg-amber-100 text-amber-800 hover:bg-amber-200/80",
+  Rejected: "bg-[#f9d0cd] text-[#9b1c13] hover:bg-[#f5bfbb]",
 };
 const MARK: Record<MissionStatus, React.ReactNode> = {
   Approved: (
-    <span className="grid size-4 place-items-center rounded-full bg-[#17b26a] sm:size-[18px]">
+    <span className="grid size-4 place-items-center rounded-full bg-[#0f8a4f] sm:size-[18px]">
       <Check className="size-2.5 text-white sm:size-3" strokeWidth={3.5} />
     </span>
   ),
-  Pending: <Clock3 className="size-4 text-amber-500 sm:size-[18px]" />,
+  Pending: <Clock3 className="size-4 text-amber-700 sm:size-[18px]" />,
   Rejected: (
     <span className="grid grid-cols-3 gap-[2px] sm:gap-[3px]">
-      {Array.from({ length: 9 }, (_, i) => <i key={i} className="size-[3px] rounded-full bg-[#ef4444] sm:size-1" />)}
+      {Array.from({ length: 9 }, (_, i) => <i key={i} className="size-[3px] rounded-full bg-[#d92d20] sm:size-1" />)}
     </span>
   ),
 };
@@ -290,7 +290,7 @@ function Calendar({
             aria-pressed={isSel}
             className={cn(
               "tabular relative flex h-12 flex-col items-center justify-center gap-0.5 rounded-xl text-sm font-bold transition-colors duration-150 outline-none focus-visible:ring-3 focus-visible:ring-ring/50 sm:h-16 sm:gap-1 sm:text-[15px]",
-              st ? TILE[st] : "bg-slate-100/70 text-slate-900 hover:bg-slate-100",
+              st ? TILE[st] : "bg-slate-100 text-slate-900 hover:bg-slate-200/70",
               isToday && !st && "text-primary",
               isToday ? "shadow-[inset_0_0_0_2px_var(--primary)]" : isSel && "shadow-[inset_0_0_0_2px_var(--color-slate-400)]",
             )}
@@ -307,9 +307,9 @@ function Calendar({
 }
 
 const TINT: Record<MissionStatus, string> = {
-  Approved: "bg-[#e7f6ee] text-[#18794e]",
-  Pending: "bg-amber-50 text-amber-700",
-  Rejected: "bg-[#fdecec] text-[#b42318]",
+  Approved: "bg-[#c9ecd8] text-[#0b5d36]",
+  Pending: "bg-amber-100 text-amber-800",
+  Rejected: "bg-[#f9d0cd] text-[#9b1c13]",
 };
 
 function MissionItem({ mission: r, open, onToggle }: { mission: MissionSummary; open: boolean; onToggle: () => void }) {
